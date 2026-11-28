@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>DOCUVAULT - Home Workspace</title>
+    <title>DOCUVAULT - Secure Vault Workspace</title>
 
     <!-- Google Fonts & Icons -->
     <link href="https://fonts.googleapis.com" rel="preconnect" />
@@ -59,6 +59,20 @@
       h4 {
         font-family: 'Plus Jakarta Sans', sans-serif;
       }
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: #f4efea;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #d4c2b0;
+        border-radius: 3px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #b59778;
+      }
     </style>
   </head>
   <body class="min-h-screen flex flex-col bg-warm-bg text-text-primary antialiased">
@@ -79,13 +93,39 @@
               >
               <span
                 class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-fawn/15 text-fawn border border-fawn/30 uppercase tracking-wider"
-                >Workspace</span
+                >Vault Active</span
               >
             </div>
             <p class="text-[10px] font-semibold tracking-wider text-text-muted uppercase">
               Digital Locker Enclave
             </p>
           </div>
+        </div>
+
+        <!-- View Switcher Tabs (Documents vs Audit Ledger) -->
+        <div
+          class="hidden sm:flex items-center gap-1 bg-warm-bg p-1 rounded-xl border border-warm-border"
+        >
+          <button
+            id="tab-btn-docs"
+            onclick="switchView('docs')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs"
+          >
+            <span class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px]">folder_shared</span>
+              <span>Vault Documents</span>
+            </span>
+          </button>
+          <button
+            id="tab-btn-audit"
+            onclick="switchView('audit')"
+            class="audit-only hidden px-3.5 py-1.5 rounded-lg text-xs font-medium text-text-muted hover:text-space-indigo transition-all"
+          >
+            <span class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px]">verified</span>
+              <span>Audit Ledger</span>
+            </span>
+          </button>
         </div>
 
         <!-- Right Side Nav Actions -->
@@ -100,7 +140,8 @@
             <span class="material-symbols-outlined text-[16px] text-fawn"
               >admin_panel_settings</span
             >
-            <span>Organisation Administration</span>
+            <span class="hidden md:inline">Organisation Administration</span>
+            <span class="md:hidden">Admin</span>
           </a>
 
           <!-- User Details Pill -->
@@ -138,18 +179,18 @@
       </div>
     </header>
 
-    <!-- MAIN HOME PAGE CONTENT -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      <!-- Welcome Hero Card -->
-      <section class="bg-white rounded-2xl border border-warm-border shadow-xs p-6 sm:p-10">
+    <!-- MAIN VAULT CONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <!-- HERO WELCOME & METRICS SECTION -->
+      <section class="bg-white rounded-2xl border border-warm-border shadow-xs p-6 sm:p-8">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div class="space-y-3 max-w-2xl">
+          <div class="space-y-2 max-w-2xl">
             <div class="inline-flex items-center gap-2">
               <span
                 class="px-3 py-1 rounded-full text-xs font-semibold bg-fawn/15 text-space-indigo border border-fawn/30 flex items-center gap-1.5"
               >
-                <span class="w-2 h-2 rounded-full bg-fawn animate-pulse"></span>
-                Secure Document Workspace
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>Active Vault Enclave</span>
               </span>
               <span
                 id="user-clearance-badge"
@@ -161,223 +202,585 @@
             <h1 class="text-2xl sm:text-3xl font-extrabold text-space-indigo tracking-tight">
               Welcome to DocuVault
             </h1>
-            <p id="welcome-subtext" class="text-sm text-text-muted leading-relaxed">
-              Your digital locker for cryptographically verified document storage, immutable audit
-              logging, and Ed25519 digital signatures.
+            <p id="welcome-subtext" class="text-xs sm:text-sm text-text-muted leading-relaxed">
+              Zero-trust digital locker with SHA-256 integrity verification, concurrency-serialized
+              versioning, and immutable hash-chained audit logging.
             </p>
           </div>
 
-          <!-- Quick User Badge -->
-          <div
-            class="p-4 rounded-xl bg-warm-bg border border-warm-border/80 flex flex-col gap-1 min-w-[200px]"
-          >
-            <span class="text-[10px] font-bold uppercase tracking-wider text-text-muted"
-              >Authenticated Identity</span
+          <!-- Quick Action Buttons -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="open-upload-modal-btn"
+              onclick="openUploadModal()"
+              class="upload-only hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
             >
-            <span id="hero-user-name" class="text-sm font-bold text-space-indigo truncate"
-              >Loading...</span
+              <span class="material-symbols-outlined text-[18px] text-fawn">upload_file</span>
+              <span>Upload Document</span>
+            </button>
+            <button
+              id="open-create-ws-btn"
+              onclick="openWorkspaceModal()"
+              class="upload-only hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-warm-bg hover:bg-fawn-subtle border border-warm-border text-space-indigo text-xs font-semibold transition-colors cursor-pointer"
             >
-            <span id="hero-user-email" class="text-xs font-mono text-text-muted truncate"
-              >user@docuvault.test</span
-            >
-            <span
-              id="hero-dept-pos"
-              class="text-[11px] font-medium text-dusk-blue truncate pt-1 border-t border-warm-border/60 mt-1"
-              >Member</span
-            >
+              <span class="material-symbols-outlined text-[18px] text-fawn">create_new_folder</span>
+              <span>New Workspace</span>
+            </button>
           </div>
         </div>
       </section>
 
-      <!-- Temporary Preparation Notice Card -->
-      <section
-        class="bg-white rounded-2xl border border-warm-border shadow-xs p-8 sm:p-12 text-center relative overflow-hidden"
-      >
-        <!-- Background subtle glow -->
+      <!-- VIEW 1: DOCUMENTS EXPLORER -->
+      <section id="view-documents" class="space-y-6">
+        <!-- SEARCH & FILTER TOOLBAR -->
         <div
-          class="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-fawn/10 blur-3xl pointer-events-none"
-        ></div>
-        <div
-          class="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-dusk-blue/5 blur-3xl pointer-events-none"
-        ></div>
-
-        <div class="relative z-10 max-w-xl mx-auto space-y-5">
-          <!-- Vault Lock Illustration (SVG) -->
-          <div
-            class="w-20 h-20 mx-auto rounded-2xl bg-fawn-surface border border-fawn/30 flex items-center justify-center text-fawn shadow-xs"
-          >
-            <svg
-              class="w-10 h-10 text-fawn"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="1.8"
-                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-              ></path>
-            </svg>
-          </div>
-
-          <!-- Exact Required Message -->
-          <div class="space-y-2">
+          class="bg-white rounded-xl border border-warm-border p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4"
+        >
+          <!-- Search Input with Debounce -->
+          <div class="relative w-full md:w-96">
             <span
-              class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-fawn/15 text-space-indigo border border-fawn/20"
+              class="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-text-muted"
+              >search</span
             >
-              Workspace In Preparation
-            </span>
-            <h2 class="text-xl sm:text-2xl font-bold text-space-indigo">
-              Your Vault workspace is being prepared. Document management features will be available
-              soon.
-            </h2>
+            <input
+              type="text"
+              id="vault-search-input"
+              placeholder="Full-text search documents..."
+              oninput="handleSearch(this.value)"
+              class="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn focus:border-fawn transition-all"
+            />
           </div>
 
-          <p class="text-xs sm:text-sm text-text-muted leading-relaxed max-w-md mx-auto">
-            DocuVault's full document vault interface — including verified document uploads,
-            versioning, SHA-256 integrity inspection, and tamper-evident audit logs — is currently
-            being developed for Step 10.
-          </p>
-
-          <div class="pt-4 flex flex-wrap items-center justify-center gap-3">
-            <div
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-warm-bg border border-warm-border text-xs text-text-muted"
-            >
-              <span class="material-symbols-outlined text-[16px] text-fawn">lock</span>
-              <span>Zero-Trust Storage Ready</span>
-            </div>
-            <div
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-warm-bg border border-warm-border text-xs text-text-muted"
-            >
-              <span class="material-symbols-outlined text-[16px] text-dusk-blue"
-                >verified_user</span
+          <!-- Workspace and Type Filters -->
+          <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <!-- Workspace Selector Dropdown -->
+            <div class="flex items-center gap-2">
+              <label
+                for="workspace-filter-select"
+                class="text-[11px] font-semibold text-text-muted uppercase"
+                >Workspace:</label
               >
-              <span>Ed25519 Keys Enrolled</span>
+              <select
+                id="workspace-filter-select"
+                onchange="handleFilterChange()"
+                class="text-xs py-1.5 pl-3 pr-8 rounded-lg border border-warm-border bg-warm-bg text-space-indigo font-medium focus:ring-1 focus:ring-fawn focus:border-fawn"
+              >
+                <option value="">All Reachable Workspaces</option>
+              </select>
             </div>
-            <div
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-warm-bg border border-warm-border text-xs text-text-muted"
+
+            <!-- Refresh Button -->
+            <button
+              onclick="loadDocuments()"
+              class="p-2 rounded-lg border border-warm-border hover:bg-fawn-subtle text-text-muted hover:text-space-indigo transition-colors"
+              title="Refresh Documents"
             >
-              <span class="material-symbols-outlined text-[16px] text-space-indigo">database</span>
-              <span>Neon PostgreSQL Backed</span>
-            </div>
+              <span class="material-symbols-outlined text-[18px]">refresh</span>
+            </button>
           </div>
         </div>
-      </section>
 
-      <!-- Administrator Navigation Callout (Visible ONLY if user holds MANAGE_ORG) -->
-      <section
-        id="admin-callout-card"
-        class="admin-only hidden bg-gradient-to-r from-space-indigo to-space-indigo-dark rounded-2xl p-6 sm:p-8 text-white shadow-md"
-      >
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div class="space-y-2 max-w-xl">
-            <div
-              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-bold bg-fawn/20 text-fawn border border-fawn/30 uppercase tracking-wider"
-            >
-              <span class="material-symbols-outlined text-[14px]">admin_panel_settings</span>
-              <span>Administrator Access</span>
-            </div>
-            <h3 class="text-lg font-bold text-white">Organisation Administration</h3>
-            <p class="text-xs sm:text-sm text-white/80 leading-relaxed">
-              You have administrator privileges for
-              <span id="callout-org-name" class="font-bold text-fawn">your organisation</span>.
-              Manage departments, positions, member credentials, and clearance assignments in the
-              administration console.
-            </p>
-          </div>
-          <a
-            href="/dashboard.html"
-            id="admin-dashboard-link-btn"
-            class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-fawn hover:bg-fawn-hover text-white text-xs font-bold shadow-sm transition-all duration-150 shrink-0 cursor-pointer"
+        <!-- DOCUMENTS GRID CONTAINER -->
+        <div id="vault-document-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <!-- Dynamic document cards rendered here -->
+          <div
+            class="col-span-full py-16 text-center text-text-muted bg-white rounded-xl border border-warm-border"
           >
-            <span>Open Organisation Dashboard</span>
-            <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
-          </a>
+            <span class="material-symbols-outlined text-4xl text-fawn/60 animate-spin"
+              >progress_activity</span
+            >
+            <p class="text-xs font-semibold mt-2">Loading documents from secure enclave...</p>
+          </div>
         </div>
       </section>
 
-      <!-- Details Summary Grid -->
-      <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Identity Summary -->
-        <div class="bg-white rounded-xl border border-warm-border p-5 space-y-3">
-          <div class="flex items-center gap-2 text-space-indigo font-bold text-sm">
-            <span class="material-symbols-outlined text-[18px] text-fawn">badge</span>
-            <span>Your Profile & Tenancy</span>
-          </div>
-          <dl class="text-xs space-y-2 divide-y divide-warm-border/50">
-            <div class="flex justify-between pt-1">
-              <dt class="text-text-muted">Full Name</dt>
-              <dd id="details-fullname" class="font-semibold text-space-indigo">Loading...</dd>
+      <!-- VIEW 2: AUDIT LEDGER VIEWER -->
+      <section id="view-audit" class="hidden space-y-6">
+        <!-- AUDIT LEDGER CARD -->
+        <div class="bg-white rounded-2xl border border-warm-border shadow-xs p-6 space-y-6">
+          <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-warm-border/60 pb-5"
+          >
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[20px] text-fawn">fact_check</span>
+                <h2 class="text-lg font-bold text-space-indigo">Cryptographic Audit Ledger</h2>
+                <span
+                  id="chain-badge"
+                  class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"
+                >
+                  Chain Verified
+                </span>
+              </div>
+              <p class="text-xs text-text-muted mt-1">
+                Sequential, append-only tamper-evident event log. Every system transaction is
+                cryptographically bound to its predecessor via SHA-256.
+              </p>
             </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Email</dt>
-              <dd id="details-email" class="font-mono text-space-indigo">Loading...</dd>
-            </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Organisation</dt>
-              <dd id="details-org" class="font-semibold text-space-indigo">Loading...</dd>
-            </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Department</dt>
-              <dd id="details-dept" class="font-semibold text-space-indigo">Loading...</dd>
-            </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Position</dt>
-              <dd id="details-pos" class="font-semibold text-space-indigo">Loading...</dd>
-            </div>
-          </dl>
-        </div>
 
-        <!-- Security & Cryptography -->
-        <div class="bg-white rounded-xl border border-warm-border p-5 space-y-3">
-          <div class="flex items-center gap-2 text-space-indigo font-bold text-sm">
-            <span class="material-symbols-outlined text-[18px] text-dusk-blue">encrypted</span>
-            <span>Cryptographic & Access Controls</span>
+            <div class="flex items-center gap-2.5">
+              <button
+                onclick="verifyAuditChain()"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-warm-bg hover:bg-fawn-subtle border border-warm-border text-xs font-semibold text-space-indigo transition-colors"
+                title="Verify cryptographic hash continuity across all audit records"
+              >
+                <span class="material-symbols-outlined text-[16px] text-fawn">link</span>
+                <span>Verify Chain</span>
+              </button>
+              <button
+                onclick="verifyAllOrgFiles()"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold transition-colors"
+                title="Re-hash every physical file in storage against the ledger"
+              >
+                <span class="material-symbols-outlined text-[16px] text-fawn">verified_user</span>
+                <span>Verify All Files</span>
+              </button>
+            </div>
           </div>
-          <dl class="text-xs space-y-2 divide-y divide-warm-border/50">
-            <div class="flex justify-between pt-1">
-              <dt class="text-text-muted">Clearance Level</dt>
-              <dd id="details-clearance" class="font-semibold text-space-indigo">Loading...</dd>
-            </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Access Scope</dt>
-              <dd id="details-scope" class="font-semibold text-space-indigo">Loading...</dd>
-            </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Digital Signing</dt>
-              <dd class="font-semibold text-emerald-700 flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>Ed25519 Active</span>
-              </dd>
-            </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Audit Traceability</dt>
-              <dd class="font-semibold text-space-indigo">Hash-Chained</dd>
-            </div>
-            <div class="flex justify-between pt-1.5">
-              <dt class="text-text-muted">Account Status</dt>
-              <dd id="details-status" class="font-semibold text-emerald-700">Active</dd>
-            </div>
-          </dl>
+
+          <!-- AUDIT LOG VIEWER CONTAINER -->
+          <div
+            id="audit-log-viewer"
+            class="overflow-x-auto rounded-xl border border-warm-border custom-scrollbar"
+          >
+            <table class="w-full text-left text-xs divide-y divide-warm-border">
+              <thead
+                class="bg-warm-bg text-[11px] font-bold uppercase tracking-wider text-text-muted"
+              >
+                <tr>
+                  <th class="px-4 py-3">Seq #</th>
+                  <th class="px-4 py-3">Timestamp</th>
+                  <th class="px-4 py-3">Action</th>
+                  <th class="px-4 py-3">Outcome</th>
+                  <th class="px-4 py-3">Entity</th>
+                  <th class="px-4 py-3">Actor</th>
+                  <th class="px-4 py-3">Cryptographic Chain Hash</th>
+                </tr>
+              </thead>
+              <tbody id="audit-table-body" class="divide-y divide-warm-border/60 bg-white">
+                <tr>
+                  <td colspan="7" class="px-4 py-8 text-center text-text-muted">
+                    Loading audit ledger...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </main>
 
+    <!-- DOCUMENT DETAILS & VERSION HISTORY MODAL -->
+    <div
+      id="document-details-modal"
+      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div
+        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+      >
+        <!-- Modal Header -->
+        <div
+          class="px-6 py-4 border-b border-warm-border flex items-center justify-between bg-warm-bg"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined text-[22px] text-fawn">description</span>
+            <div>
+              <h3 id="modal-doc-title" class="font-bold text-base text-space-indigo leading-tight">
+                Document Details
+              </h3>
+              <p id="modal-doc-meta" class="text-[11px] text-text-muted">Workspace • Type</p>
+            </div>
+          </div>
+          <button
+            onclick="closeDetailsModal()"
+            id="close-details-modal-btn"
+            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+          >
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <!-- Modal Body (Scrollable) -->
+        <div class="p-6 overflow-y-auto space-y-6 custom-scrollbar">
+          <!-- Overview Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+              <span class="text-[10px] font-bold uppercase text-text-muted block"
+                >Classification</span
+              >
+              <span
+                id="modal-doc-classification"
+                class="font-bold text-space-indigo text-xs mt-0.5 block"
+                >Level 1</span
+              >
+            </div>
+            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+              <span class="text-[10px] font-bold uppercase text-text-muted block">Workspace</span>
+              <span
+                id="modal-doc-workspace"
+                class="font-bold text-space-indigo text-xs mt-0.5 block"
+                >Default</span
+              >
+            </div>
+            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+              <span class="text-[10px] font-bold uppercase text-text-muted block">Versions</span>
+              <span
+                id="modal-doc-version-count"
+                class="font-bold text-space-indigo text-xs mt-0.5 block"
+                >1 Version</span
+              >
+            </div>
+            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+              <span class="text-[10px] font-bold uppercase text-text-muted block">Integrity</span>
+              <span
+                id="modal-doc-integrity-badge"
+                class="font-bold text-emerald-700 text-xs mt-0.5 block"
+                >VERIFIED</span
+              >
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="space-y-1">
+            <h4 class="text-xs font-bold text-space-indigo uppercase tracking-wider">
+              Description
+            </h4>
+            <p id="modal-doc-desc" class="text-xs text-text-muted leading-relaxed">
+              No description provided.
+            </p>
+          </div>
+
+          <!-- Document Integrity Verification Action -->
+          <div
+            class="flex items-center justify-between p-3.5 rounded-xl bg-fawn-subtle border border-warm-border"
+          >
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px] text-fawn">fingerprint</span>
+              <span class="text-xs font-semibold text-space-indigo"
+                >Dynamic Re-Hash & Tamper Audit</span
+              >
+            </div>
+            <button
+              id="modal-verify-btn"
+              onclick="verifyCurrentDocument()"
+              class="px-3 py-1.5 rounded-lg bg-white border border-warm-border text-xs font-bold text-space-indigo hover:bg-warm-bg transition-colors shadow-xs"
+            >
+              Verify Now
+            </button>
+          </div>
+
+          <!-- New Version Upload Form (Visible if user has EDIT permission) -->
+          <div
+            id="new-version-container"
+            class="edit-only hidden border-t border-warm-border pt-5 space-y-3"
+          >
+            <div class="flex items-center justify-between">
+              <h4
+                class="text-xs font-bold text-space-indigo uppercase tracking-wider flex items-center gap-1.5"
+              >
+                <span class="material-symbols-outlined text-[16px] text-fawn">upgrade</span>
+                <span>Upload New Version</span>
+              </h4>
+            </div>
+            <form id="new-version-form" onsubmit="handleUploadNewVersion(event)" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-text-muted mb-1"
+                    >Select File</label
+                  >
+                  <input
+                    type="file"
+                    id="new-version-file"
+                    required
+                    class="block w-full text-xs text-text-muted file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-space-indigo file:text-white hover:file:bg-space-indigo-light"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-text-muted mb-1"
+                    >Change Note</label
+                  >
+                  <input
+                    type="text"
+                    id="new-version-note"
+                    placeholder="e.g. Revised figures for Q3"
+                    class="w-full text-xs py-1.5 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                id="submit-version-btn"
+                class="px-4 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold transition-colors shadow-xs cursor-pointer"
+              >
+                Submit New Version
+              </button>
+            </form>
+          </div>
+
+          <!-- Version History List -->
+          <div class="space-y-3">
+            <h4 class="text-xs font-bold text-space-indigo uppercase tracking-wider">
+              Version Ledger & Signatures
+            </h4>
+            <div id="modal-versions-list" class="space-y-3">
+              <!-- Rendered version rows -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOCUMENT INTAKE / UPLOAD MODAL -->
+    <div
+      id="document-upload-modal"
+      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div
+        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-xl w-full p-6 space-y-5"
+      >
+        <div class="flex items-center justify-between border-b border-warm-border/60 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[22px] text-fawn">upload_file</span>
+            <h3 class="font-bold text-base text-space-indigo">Upload Document to Vault</h3>
+          </div>
+          <button
+            onclick="closeUploadModal()"
+            id="close-upload-modal-btn"
+            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+          >
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <form
+          id="document-upload-form"
+          onsubmit="handleUploadSubmit(event)"
+          class="space-y-4 text-xs"
+        >
+          <!-- Dropzone -->
+          <div
+            id="document-upload-dropzone"
+            onclick="document.getElementById('file-upload-input').click()"
+            class="border-2 border-dashed border-warm-border hover:border-fawn rounded-xl p-6 text-center cursor-pointer transition-colors bg-warm-bg hover:bg-fawn-subtle"
+          >
+            <input
+              type="file"
+              id="file-upload-input"
+              class="hidden"
+              onchange="handleFileSelected(this.files[0])"
+              required
+            />
+            <span class="material-symbols-outlined text-3xl text-fawn">cloud_upload</span>
+            <p id="dropzone-text" class="text-xs font-bold text-space-indigo mt-2">
+              Click to select or drag and drop a file
+            </p>
+            <p class="text-[11px] text-text-muted mt-0.5">
+              PDF, DOCX, XLSX, TXT, PNG, JPEG up to 20MB
+            </p>
+            <p
+              id="file-fingerprint-preview"
+              class="text-[10px] font-mono text-dusk-blue mt-2 break-all hidden"
+            ></p>
+          </div>
+
+          <!-- Form Fields -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-text-muted mb-1">Target Workspace *</label>
+              <select
+                id="upload-workspace-select"
+                required
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              ></select>
+            </div>
+            <div>
+              <label class="block font-semibold text-text-muted mb-1">Document Type *</label>
+              <select
+                id="upload-doc-type-select"
+                required
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              ></select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-text-muted mb-1">Document Title *</label>
+            <input
+              type="text"
+              id="upload-title-input"
+              required
+              placeholder="e.g. Q4 Audit Compliance Report"
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-text-muted mb-1">Classification Level *</label>
+              <select
+                id="upload-classification-select"
+                required
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              >
+                <option value="1">Level 1 - Unclassified</option>
+                <option value="2">Level 2 - Confidential</option>
+                <option value="3">Level 3 - Secret</option>
+                <option value="4">Level 4 - Top Secret</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-text-muted mb-1">Description</label>
+              <input
+                type="text"
+                id="upload-desc-input"
+                placeholder="Optional document summary"
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-warm-border/60">
+            <button
+              type="button"
+              onclick="closeUploadModal()"
+              class="px-4 py-2 rounded-lg border border-warm-border text-text-muted hover:bg-warm-bg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              id="submit-upload-btn"
+              class="px-5 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white font-bold transition-colors shadow-xs"
+            >
+              Upload & Fingerprint
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- CREATE WORKSPACE MODAL -->
+    <div
+      id="create-workspace-modal"
+      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-md w-full p-6 space-y-4 text-xs"
+      >
+        <div class="flex items-center justify-between border-b border-warm-border/60 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[22px] text-fawn">create_new_folder</span>
+            <h3 class="font-bold text-base text-space-indigo">Create Workspace</h3>
+          </div>
+          <button
+            onclick="closeWorkspaceModal()"
+            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+          >
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <form id="create-workspace-form" onsubmit="handleCreateWorkspace(event)" class="space-y-3">
+          <div>
+            <label class="block font-semibold text-text-muted mb-1">Workspace Name *</label>
+            <input
+              type="text"
+              id="ws-name-input"
+              required
+              placeholder="e.g. Audit Enclave 2026"
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+            />
+          </div>
+          <div>
+            <label class="block font-semibold text-text-muted mb-1">Department *</label>
+            <select
+              id="ws-dept-select"
+              required
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+            ></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-text-muted mb-1">Description</label>
+            <input
+              type="text"
+              id="ws-desc-input"
+              placeholder="e.g. Sensitive project repository"
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+            />
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-warm-border/60">
+            <button
+              type="button"
+              onclick="closeWorkspaceModal()"
+              class="px-4 py-2 rounded-lg border border-warm-border text-text-muted hover:bg-warm-bg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white font-bold transition-colors shadow-xs"
+            >
+              Create Workspace
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- BATCH VERIFICATION RESULTS MODAL -->
+    <div
+      id="batch-verify-modal"
+      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-lg w-full p-6 space-y-4 text-xs"
+      >
+        <div class="flex items-center justify-between border-b border-warm-border/60 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[22px] text-fawn">verified_user</span>
+            <h3 class="font-bold text-base text-space-indigo">Organisation File Verification</h3>
+          </div>
+          <button
+            onclick="document.getElementById('batch-verify-modal').classList.add('hidden')"
+            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+          >
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <div id="batch-verify-results" class="space-y-3">
+          <!-- Summary card -->
+        </div>
+      </div>
+    </div>
+
     <!-- FOOTER -->
-    <footer class="bg-white border-t border-warm-border py-4 text-center text-xs text-text-muted">
-      <div class="max-w-7xl mx-auto px-4">
-        DOCUVAULT Digital Locker &bull; Zero-Trust Document Architecture &bull; Step 9 Temporary
-        Workspace
+    <footer
+      class="bg-white border-t border-warm-border py-4 text-center text-xs text-text-muted mt-auto"
+    >
+      <div
+        class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2"
+      >
+        <div>DOCUVAULT Digital Locker &bull; Zero-Trust Document Architecture</div>
+        <div class="text-[11px] font-mono">
+          Step 10 Vault UI &bull; SHA-256 Storage &bull; Ed25519 Signatures
+        </div>
       </div>
     </footer>
 
     <!-- Toast Notification Library -->
     <script src="/toast.js"></script>
 
-    <!-- Client-side Session Hydration & Navigation Script -->
+    <!-- CLIENT SCRIPT -->
     <script>
+      let currentSession = null;
+      let allWorkspaces = [];
+      let allDocTypes = [];
+      let currentDocId = null;
+      let searchDebounceTimer = null;
+
+      // 1. Initial Session Hydration
       async function loadUserSession() {
         const token = localStorage.getItem('dv_token');
         if (!token) {
@@ -398,50 +801,28 @@
           }
 
           const body = await res.json();
-          const data = body?.data;
-          if (!data) return;
+          currentSession = body?.data;
+          if (!currentSession) return;
 
-          const user = data.user || {};
-          const org = data.organization || {};
-          const dept = data.department || {};
-          const pos = data.position || {};
-          const permissions = Array.isArray(data.permissions) ? data.permissions : [];
+          const user = currentSession.user || {};
+          const org = currentSession.organization || {};
+          const dept = currentSession.department || {};
+          const pos = currentSession.position || {};
+          const permissions = Array.isArray(currentSession.permissions)
+            ? currentSession.permissions
+            : [];
 
-          // User details
+          // Render topbar & details
           const fullName = user.fullName || 'Member';
           const email = user.email || '';
           const orgName = org.name || 'DocuVault Organisation';
-          const deptName = dept.name ? `${dept.name} (${dept.code || 'DEPT'})` : 'General';
-          const posTitle = pos.title || 'Member';
           const clearance = pos.clearanceLevel || 1;
-          const scope = pos.deptScope || 'ORG';
 
-          // Set text content
-          const setTxt = (id, val) => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = val;
-          };
+          document.getElementById('topbar-user-name').textContent = fullName;
+          document.getElementById('topbar-org-name').textContent = orgName;
+          document.getElementById('user-clearance-badge').textContent =
+            `Clearance Level ${clearance}`;
 
-          setTxt('topbar-user-name', fullName);
-          setTxt('topbar-org-name', orgName);
-          setTxt('hero-user-name', fullName);
-          setTxt('hero-user-email', email);
-          setTxt('hero-dept-pos', `${posTitle} • ${dept.code || 'DEPT'}`);
-          setTxt('callout-org-name', orgName);
-
-          setTxt('details-fullname', fullName);
-          setTxt('details-email', email);
-          setTxt('details-org', orgName);
-          setTxt('details-dept', deptName);
-          setTxt('details-pos', posTitle);
-          setTxt('details-clearance', `Level ${clearance}`);
-          setTxt('details-scope', scope);
-          setTxt('details-status', user.isActive ? 'Active' : 'Inactive');
-
-          const userBadge = document.getElementById('user-clearance-badge');
-          if (userBadge) userBadge.textContent = `Clearance Level ${clearance}`;
-
-          // Initials
           const initials =
             fullName
               .split(' ')
@@ -450,29 +831,817 @@
               .join('')
               .slice(0, 2)
               .toUpperCase() || 'U';
-          setTxt('topbar-user-avatar', initials);
+          document.getElementById('topbar-user-avatar').textContent = initials;
 
-          // RBAC Permission Check for Organisation Administration:
-          // If the user holds MANAGE_ORG permission, reveal the administration options.
-          // Normal employees do NOT hold MANAGE_ORG and will never see these options.
+          // Permission boundaries
           if (permissions.includes('MANAGE_ORG')) {
             document.querySelectorAll('.admin-only').forEach((el) => {
               el.classList.remove('hidden');
-              el.style.display = 'flex';
-            });
-            const callout = document.getElementById('admin-callout-card');
-            if (callout) {
-              callout.classList.remove('hidden');
-              callout.style.display = 'block';
-            }
-          } else {
-            document.querySelectorAll('.admin-only').forEach((el) => {
-              el.classList.add('hidden');
-              el.style.display = 'none';
+              el.style.display = 'inline-flex';
             });
           }
+
+          if (permissions.includes('UPLOAD')) {
+            document.querySelectorAll('.upload-only').forEach((el) => {
+              el.classList.remove('hidden');
+              el.style.display = 'inline-flex';
+            });
+          }
+
+          if (permissions.includes('AUDIT') || permissions.includes('MANAGE_ORG')) {
+            document.querySelectorAll('.audit-only').forEach((el) => {
+              el.classList.remove('hidden');
+              el.style.display = 'inline-flex';
+            });
+          }
+
+          if (permissions.includes('EDIT')) {
+            document.querySelectorAll('.edit-only').forEach((el) => {
+              el.classList.remove('hidden');
+            });
+          }
+
+          // Limit classification upload dropdown by clearance
+          const classSelect = document.getElementById('upload-classification-select');
+          if (classSelect) {
+            Array.from(classSelect.options).forEach((opt) => {
+              if (parseInt(opt.value, 10) > clearance) {
+                opt.disabled = true;
+                opt.textContent += ' (Clearance Required)';
+              }
+            });
+          }
+
+          // Load Workspaces, Document Types, and initial documents
+          await Promise.all([loadWorkspaces(), loadDocTypes()]);
+          await loadDocuments();
         } catch (err) {
           console.error('Session load error:', err);
+        }
+      }
+
+      // 2. View Switcher (Documents vs Audit)
+      function switchView(view) {
+        const viewDocs = document.getElementById('view-documents');
+        const viewAudit = document.getElementById('view-audit');
+        const btnDocs = document.getElementById('tab-btn-docs');
+        const btnAudit = document.getElementById('tab-btn-audit');
+
+        if (view === 'docs') {
+          viewDocs.classList.remove('hidden');
+          viewAudit.classList.add('hidden');
+          btnDocs.className =
+            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs';
+          btnAudit.className =
+            'audit-only px-3.5 py-1.5 rounded-lg text-xs font-medium text-text-muted hover:text-space-indigo transition-all';
+          loadDocuments();
+        } else {
+          viewDocs.classList.add('hidden');
+          viewAudit.classList.remove('hidden');
+          btnAudit.className =
+            'audit-only px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs';
+          btnDocs.className =
+            'px-3.5 py-1.5 rounded-lg text-xs font-medium text-text-muted hover:text-space-indigo transition-all';
+          loadAuditLogs();
+        }
+      }
+
+      // 3. Load Workspaces
+      async function loadWorkspaces() {
+        const token = localStorage.getItem('dv_token');
+        try {
+          const res = await fetch('/api/v1/workspaces', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const body = await res.json();
+            allWorkspaces = body.data || [];
+            populateWorkspaceDropdowns();
+          }
+        } catch (e) {
+          console.error('Workspaces load error:', e);
+        }
+      }
+
+      function populateWorkspaceDropdowns() {
+        const filterSelect = document.getElementById('workspace-filter-select');
+        const uploadSelect = document.getElementById('upload-workspace-select');
+
+        if (filterSelect) {
+          filterSelect.innerHTML = '<option value="">All Reachable Workspaces</option>';
+          allWorkspaces.forEach((w) => {
+            const opt = document.createElement('option');
+            opt.value = w.id;
+            opt.textContent = `${w.name} (${w.scope})`;
+            filterSelect.appendChild(opt);
+          });
+        }
+
+        if (uploadSelect) {
+          uploadSelect.innerHTML = '';
+          allWorkspaces.forEach((w) => {
+            if (w.status === 'OPEN') {
+              const opt = document.createElement('option');
+              opt.value = w.id;
+              opt.textContent = `${w.name} (${w.scope})`;
+              uploadSelect.appendChild(opt);
+            }
+          });
+        }
+      }
+
+      // 4. Load Document Types
+      async function loadDocTypes() {
+        const token = localStorage.getItem('dv_token');
+        try {
+          const res = await fetch('/api/v1/document-types', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const body = await res.json();
+            allDocTypes = body.data || [];
+            const select = document.getElementById('upload-doc-type-select');
+            if (select) {
+              select.innerHTML = '';
+              allDocTypes.forEach((t) => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name;
+                select.appendChild(opt);
+              });
+            }
+          }
+        } catch (e) {
+          console.error('Doc types error:', e);
+        }
+      }
+
+      // 5. Load & Search Documents
+      async function loadDocuments(searchTerm = '') {
+        const token = localStorage.getItem('dv_token');
+        const wsId = document.getElementById('workspace-filter-select')?.value || '';
+        const grid = document.getElementById('vault-document-grid');
+
+        let url = '/api/v1/documents?pageSize=50';
+        if (searchTerm) url += `&q=${encodeURIComponent(searchTerm)}`;
+        if (wsId) url += `&workspaceId=${encodeURIComponent(wsId)}`;
+
+        try {
+          const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          if (!res.ok) {
+            grid.innerHTML =
+              '<div class="col-span-full py-12 text-center text-xs text-text-muted">Unable to load documents.</div>';
+            return;
+          }
+
+          const body = await res.json();
+          const docs = body.data?.items || body.data?.documents || [];
+
+          if (docs.length === 0) {
+            grid.innerHTML = `
+              <div class="col-span-full py-16 text-center bg-white rounded-xl border border-warm-border p-8">
+                <span class="material-symbols-outlined text-4xl text-fawn/40">folder_open</span>
+                <p class="text-sm font-bold text-space-indigo mt-2">No documents found</p>
+                <p class="text-xs text-text-muted mt-1">No accessible documents match your current scope and query.</p>
+              </div>`;
+            return;
+          }
+
+          grid.innerHTML = docs.map((doc) => renderDocumentCard(doc)).join('');
+        } catch (err) {
+          grid.innerHTML =
+            '<div class="col-span-full py-12 text-center text-xs text-red-600">Error loading documents.</div>';
+        }
+      }
+
+      function handleSearch(val) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+          loadDocuments(val);
+        }, 300);
+      }
+
+      function handleFilterChange() {
+        const val = document.getElementById('vault-search-input')?.value || '';
+        loadDocuments(val);
+      }
+
+      function getClassificationColor(level) {
+        switch (level) {
+          case 4:
+            return 'bg-purple-100 text-purple-900 border-purple-300';
+          case 3:
+            return 'bg-red-100 text-red-900 border-red-300';
+          case 2:
+            return 'bg-amber-100 text-amber-900 border-amber-300';
+          default:
+            return 'bg-emerald-100 text-emerald-900 border-emerald-300';
+        }
+      }
+
+      function getClassificationName(level) {
+        switch (level) {
+          case 4:
+            return 'Top Secret';
+          case 3:
+            return 'Secret';
+          case 2:
+            return 'Confidential';
+          default:
+            return 'Unclassified';
+        }
+      }
+
+      function renderDocumentCard(doc) {
+        const classColor = getClassificationColor(doc.classificationLevel);
+        const className = getClassificationName(doc.classificationLevel);
+        const updatedDate = new Date(doc.updatedAt || doc.createdAt).toLocaleDateString();
+
+        return `
+          <div class="bg-white rounded-xl border border-warm-border p-5 shadow-xs hover:border-fawn transition-all flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${classColor}">
+                  Level ${doc.classificationLevel} • ${className}
+                </span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-warm-bg text-text-muted border border-warm-border">
+                  v${doc.currentVersionNo || 1}
+                </span>
+              </div>
+              <h3 class="font-bold text-sm text-space-indigo leading-snug line-clamp-2" title="${doc.title}">
+                ${doc.title}
+              </h3>
+              <p class="text-xs text-text-muted line-clamp-2">
+                ${doc.description || 'No description provided.'}
+              </p>
+            </div>
+
+            <div class="pt-3 border-t border-warm-border/60 flex items-center justify-between text-[11px] text-text-muted">
+              <span class="truncate max-w-[140px]">${doc.workspaceName || 'Vault Workspace'}</span>
+              <span>${updatedDate}</span>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button
+                onclick="openDocumentDetails('${doc.id}')"
+                class="flex-1 py-1.5 px-2.5 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold transition-colors text-center"
+              >
+                Inspect & Versions
+              </button>
+              <button
+                onclick="downloadVersion('${doc.id}', ${doc.currentVersionNo || 1})"
+                class="p-1.5 rounded-lg border border-warm-border hover:bg-fawn-subtle text-space-indigo transition-colors"
+                title="Download verified version ${doc.currentVersionNo || 1}"
+              >
+                <span class="material-symbols-outlined text-[18px]">download</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // 6. Open Document Details Modal
+      async function openDocumentDetails(docId) {
+        currentDocId = docId;
+        const token = localStorage.getItem('dv_token');
+        const modal = document.getElementById('document-details-modal');
+
+        try {
+          const res = await fetch(`/api/v1/documents/${docId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          if (!res.ok) {
+            DocuVaultToast.error('Could not load document details.', 'Error');
+            return;
+          }
+
+          const body = await res.json();
+          const doc = body.data;
+
+          document.getElementById('modal-doc-title').textContent = doc.title;
+          document.getElementById('modal-doc-meta').textContent =
+            `${doc.workspaceName || 'Workspace'} • ${doc.documentTypeName || 'Document'}`;
+          document.getElementById('modal-doc-classification').textContent =
+            `Level ${doc.classificationLevel} (${getClassificationName(doc.classificationLevel)})`;
+          document.getElementById('modal-doc-workspace').textContent =
+            doc.workspaceName || 'Workspace';
+          document.getElementById('modal-doc-desc').textContent =
+            doc.description || 'No description provided.';
+          document.getElementById('modal-doc-version-count').textContent =
+            `${doc.versions?.length || 1} Version(s)`;
+
+          // Render versions list
+          renderVersionsList(doc.versions || [], doc.signatures || []);
+
+          modal.classList.remove('hidden');
+        } catch (e) {
+          DocuVaultToast.error('Failed to load document details.', 'Error');
+        }
+      }
+
+      function closeDetailsModal() {
+        document.getElementById('document-details-modal').classList.add('hidden');
+        currentDocId = null;
+      }
+
+      function renderVersionsList(versions, signatures) {
+        const container = document.getElementById('modal-versions-list');
+        const permissions = currentSession?.permissions || [];
+        const canSign = permissions.includes('SIGN');
+
+        container.innerHTML = versions
+          .map((v) => {
+            const vSigs = signatures.filter((s) => s.versionNo === v.versionNo);
+            const sizeKb = (v.sizeBytes / 1024).toFixed(1);
+            const uploadDate = new Date(v.uploadedAt).toLocaleString();
+
+            return `
+            <div class="p-3.5 rounded-xl border border-warm-border bg-warm-bg space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-space-indigo text-white">
+                      Version ${v.versionNo}
+                    </span>
+                    <span class="text-xs font-bold text-space-indigo">${v.fileName}</span>
+                    <span class="text-[10px] text-text-muted">(${sizeKb} KB)</span>
+                  </div>
+                  <p class="text-[11px] text-text-muted mt-0.5">${uploadDate} • ${v.changeNote || 'Initial upload'}</p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  ${
+                    canSign
+                      ? `<button
+                          onclick="signDocumentVersion('${currentDocId}', ${v.versionNo})"
+                          class="px-2.5 py-1 rounded bg-fawn hover:bg-fawn-hover text-white text-[11px] font-bold shadow-xs transition-colors"
+                        >
+                          Sign
+                        </button>`
+                      : ''
+                  }
+                  <button
+                    onclick="downloadVersion('${currentDocId}', ${v.versionNo})"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-space-indigo hover:bg-space-indigo-light text-white text-[11px] font-bold shadow-xs transition-colors"
+                  >
+                    <span class="material-symbols-outlined text-[14px]">download</span>
+                    <span>Download</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- SHA-256 Digest Badge -->
+              <div class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-warm-border text-[10px] font-mono text-text-muted">
+                <span class="font-bold text-space-indigo uppercase">SHA-256:</span>
+                <span class="truncate flex-1" title="${v.sha256}">${v.sha256}</span>
+                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800">Tamper-Proof</span>
+              </div>
+
+              <!-- Signatures Row -->
+              ${
+                vSigs.length > 0
+                  ? `<div class="pt-1 flex flex-wrap items-center gap-1.5">
+                      <span class="text-[10px] font-bold text-text-muted uppercase">Signatures:</span>
+                      ${vSigs
+                        .map(
+                          (s) => `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-dusk-blue-subtle text-dusk-blue border border-dusk-blue/20">
+                          <span class="material-symbols-outlined text-[12px]">verified</span>
+                          <span>${s.signerName || 'Signer'} (${new Date(s.signedAt).toLocaleDateString()})</span>
+                        </span>
+                      `,
+                        )
+                        .join('')}
+                    </div>`
+                  : `<p class="text-[10px] text-text-muted italic">No digital signatures registered on this version.</p>`
+              }
+            </div>
+          `;
+          })
+          .join('');
+      }
+
+      // 7. Verified Streaming Download with Tamper Detection
+      async function downloadVersion(docId, versionNo) {
+        const token = localStorage.getItem('dv_token');
+        DocuVaultToast.info(`Fetching & verifying version ${versionNo}...`, 'Secure Download');
+
+        try {
+          const res = await fetch(`/api/v1/documents/${docId}/versions/${versionNo}/download`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          // Check for tamper detection (409 Conflict)
+          if (res.status === 409) {
+            const err = await res.json().catch(() => ({}));
+            DocuVaultToast.error(
+              'TAMPER DETECTED: Stored file SHA-256 hash does not match immutable ledger! Download aborted.',
+              'INTEGRITY FAILURE',
+            );
+            return;
+          }
+
+          if (!res.ok) {
+            DocuVaultToast.error('Download rejected by access policy engine.', 'Error');
+            return;
+          }
+
+          // Verified 200 response
+          const integrityHeader = res.headers.get('X-DocuVault-Integrity');
+          const hashHeader = res.headers.get('X-DocuVault-SHA256');
+
+          const blob = await res.blob();
+          const disposition = res.headers.get('Content-Disposition') || '';
+          let filename = `doc_${docId}_v${versionNo}.dat`;
+          const match = disposition.match(/filename="?([^"]+)"?/);
+          if (match && match[1]) filename = match[1];
+
+          // Trigger native browser download
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+
+          DocuVaultToast.success(
+            `File integrity VERIFIED (${integrityHeader || 'VERIFIED'}). SHA-256: ${hashHeader?.slice(0, 16)}...`,
+            'Download Complete',
+          );
+        } catch (err) {
+          DocuVaultToast.error('Network failure during download.', 'Error');
+        }
+      }
+
+      // 8. Sign Document Version
+      async function signDocumentVersion(docId, versionNo) {
+        const token = localStorage.getItem('dv_token');
+        try {
+          const res = await fetch(`/api/v1/documents/${docId}/versions/${versionNo}/sign`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          if (res.status === 409) {
+            DocuVaultToast.warning(
+              'You have already signed this document version.',
+              'Duplicate Signature',
+            );
+            return;
+          }
+
+          if (!res.ok) {
+            DocuVaultToast.error('Failed to sign document version.', 'Error');
+            return;
+          }
+
+          DocuVaultToast.success(
+            `Ed25519 signature registered for version ${versionNo}.`,
+            'Document Signed',
+          );
+          await openDocumentDetails(docId);
+        } catch (e) {
+          DocuVaultToast.error('Error signing document.', 'Error');
+        }
+      }
+
+      // 9. Verify Current Document Integrity
+      async function verifyCurrentDocument() {
+        if (!currentDocId) return;
+        const token = localStorage.getItem('dv_token');
+        DocuVaultToast.info('Re-hashing physical files in storage...', 'Checking Integrity');
+
+        try {
+          const res = await fetch(`/api/v1/documents/${currentDocId}/verify`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          const body = await res.json();
+          if (body.data?.allVerified) {
+            DocuVaultToast.success(
+              'All versions passed SHA-256 verification. Zero tampering detected.',
+              'Integrity Verified',
+            );
+          } else {
+            DocuVaultToast.error('TAMPERING DETECTED on one or more versions!', 'Integrity Alert');
+          }
+        } catch (e) {
+          DocuVaultToast.error('Verification failed.', 'Error');
+        }
+      }
+
+      // 10. Upload New Version Form Handler
+      async function handleUploadNewVersion(e) {
+        e.preventDefault();
+        if (!currentDocId) return;
+
+        const fileInput = document.getElementById('new-version-file');
+        const noteInput = document.getElementById('new-version-note');
+        if (!fileInput.files[0]) return;
+
+        const token = localStorage.getItem('dv_token');
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        if (noteInput.value) formData.append('changeNote', noteInput.value);
+
+        DocuVaultToast.info('Uploading new version...', 'Please Wait');
+
+        try {
+          const res = await fetch(`/api/v1/documents/${currentDocId}/versions`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData,
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            DocuVaultToast.error(err.error?.message || 'Version upload failed.', 'Error');
+            return;
+          }
+
+          DocuVaultToast.success(
+            'New version created and fingerprinted successfully.',
+            'Version Created',
+          );
+          fileInput.value = '';
+          noteInput.value = '';
+          await openDocumentDetails(currentDocId);
+          loadDocuments();
+        } catch (err) {
+          DocuVaultToast.error('Upload failed.', 'Error');
+        }
+      }
+
+      // 11. Initial Document Upload Modal Handlers
+      function openUploadModal() {
+        populateWorkspaceDropdowns();
+        document.getElementById('document-upload-modal').classList.remove('hidden');
+      }
+
+      function closeUploadModal() {
+        document.getElementById('document-upload-modal').classList.add('hidden');
+        document.getElementById('document-upload-form').reset();
+        document.getElementById('file-fingerprint-preview').classList.add('hidden');
+        document.getElementById('dropzone-text').textContent =
+          'Click to select or drag and drop a file';
+      }
+
+      async function handleFileSelected(file) {
+        if (!file) return;
+        document.getElementById('dropzone-text').textContent =
+          `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+
+        // Calculate preview SHA-256
+        try {
+          const buffer = await file.arrayBuffer();
+          const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+          const previewEl = document.getElementById('file-fingerprint-preview');
+          previewEl.textContent = `Client SHA-256: ${hashHex}`;
+          previewEl.classList.remove('hidden');
+        } catch (e) {
+          // ignore client preview failure
+        }
+      }
+
+      async function handleUploadSubmit(e) {
+        e.preventDefault();
+        const fileInput = document.getElementById('file-upload-input');
+        const wsSelect = document.getElementById('upload-workspace-select');
+        const docTypeSelect = document.getElementById('upload-doc-type-select');
+        const titleInput = document.getElementById('upload-title-input');
+        const classSelect = document.getElementById('upload-classification-select');
+        const descInput = document.getElementById('upload-desc-input');
+
+        if (!fileInput.files[0] || !wsSelect.value) {
+          DocuVaultToast.warning('Please select a file and workspace.', 'Incomplete Form');
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        formData.append('title', titleInput.value.trim());
+        formData.append('typeId', docTypeSelect.value);
+        formData.append('classification', classSelect.value);
+        if (descInput.value.trim()) formData.append('description', descInput.value.trim());
+
+        const token = localStorage.getItem('dv_token');
+        DocuVaultToast.info('Intaking file & generating SHA-256 digest...', 'Processing Intake');
+
+        try {
+          const res = await fetch(`/api/v1/workspaces/${wsSelect.value}/documents`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData,
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            DocuVaultToast.error(
+              err.error?.message || 'Document upload rejected.',
+              'Intake Failure',
+            );
+            return;
+          }
+
+          DocuVaultToast.success(
+            'Document uploaded and fingerprinted in vault.',
+            'Upload Complete',
+          );
+          closeUploadModal();
+          loadDocuments();
+        } catch (err) {
+          DocuVaultToast.error('Network failure during upload.', 'Error');
+        }
+      }
+
+      // 12. Create Workspace Handlers
+      function openWorkspaceModal() {
+        const deptSelect = document.getElementById('ws-dept-select');
+        if (deptSelect && currentSession?.department) {
+          deptSelect.innerHTML = `<option value="${currentSession.department.id}">${currentSession.department.name || 'Department'}</option>`;
+        }
+        document.getElementById('create-workspace-modal').classList.remove('hidden');
+      }
+
+      function closeWorkspaceModal() {
+        document.getElementById('create-workspace-modal').classList.add('hidden');
+      }
+
+      async function handleCreateWorkspace(e) {
+        e.preventDefault();
+        const name = document.getElementById('ws-name-input').value.trim();
+        const deptId = document.getElementById('ws-dept-select').value;
+        const desc = document.getElementById('ws-desc-input')?.value?.trim();
+        const token = localStorage.getItem('dv_token');
+
+        try {
+          const res = await fetch('/api/v1/workspaces', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ name, departmentId: deptId, description: desc || undefined }),
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            DocuVaultToast.error(err.error?.message || 'Workspace creation failed.', 'Error');
+            return;
+          }
+
+          DocuVaultToast.success('Workspace created successfully.', 'Created');
+          closeWorkspaceModal();
+          await loadWorkspaces();
+        } catch (e) {
+          DocuVaultToast.error('Workspace creation error.', 'Error');
+        }
+      }
+
+      // 13. Audit Ledger & Hash Chain
+      async function loadAuditLogs() {
+        const token = localStorage.getItem('dv_token');
+        const tbody = document.getElementById('audit-table-body');
+
+        try {
+          const res = await fetch('/api/v1/audit?pageSize=25', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          if (!res.ok) {
+            tbody.innerHTML =
+              '<tr><td colspan="7" class="px-4 py-8 text-center text-xs text-text-muted">Access to audit ledger denied (AUDIT permission required).</td></tr>';
+            return;
+          }
+
+          const body = await res.json();
+          const logs = body.data?.items || body.data?.logs || [];
+
+          if (logs.length === 0) {
+            tbody.innerHTML =
+              '<tr><td colspan="7" class="px-4 py-8 text-center text-xs text-text-muted">No audit records found.</td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = logs
+            .map((log) => {
+              const outcomeColor =
+                log.outcome === 'ALLOWED'
+                  ? 'text-emerald-700 bg-emerald-50'
+                  : 'text-red-700 bg-red-50';
+              const time = new Date(log.createdAt).toLocaleString();
+              return `
+              <tr class="hover:bg-warm-bg/50">
+                <td class="px-4 py-2.5 font-mono font-bold text-space-indigo">#${log.seq}</td>
+                <td class="px-4 py-2.5 text-text-muted whitespace-nowrap">${time}</td>
+                <td class="px-4 py-2.5 font-bold text-space-indigo">${log.action}</td>
+                <td class="px-4 py-2.5">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold ${outcomeColor}">
+                    ${log.outcome}
+                  </span>
+                </td>
+                <td class="px-4 py-2.5 text-text-muted">${log.entityType || '-'}</td>
+                <td class="px-4 py-2.5 text-text-muted truncate max-w-[120px]" title="${log.actorId || 'System'}">${log.actorId ? log.actorId.slice(0, 8) + '...' : 'System'}</td>
+                <td class="px-4 py-2.5 font-mono text-[10px] text-text-muted truncate max-w-[150px]" title="${log.chainHash || '-'}">
+                  ${log.chainHash ? log.chainHash.slice(0, 16) + '...' : '-'}
+                </td>
+              </tr>
+            `;
+            })
+            .join('');
+        } catch (e) {
+          tbody.innerHTML =
+            '<tr><td colspan="7" class="px-4 py-8 text-center text-xs text-red-600">Failed to load audit records.</td></tr>';
+        }
+      }
+
+      async function verifyAuditChain() {
+        const token = localStorage.getItem('dv_token');
+        DocuVaultToast.info('Verifying SHA-256 sequential continuity...', 'Audit Verification');
+
+        try {
+          const res = await fetch('/api/v1/audit/verify-chain', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          const body = await res.json();
+          if (body.data?.valid) {
+            DocuVaultToast.success(
+              `Chain valid: ${body.data.count || 0} entries checked with zero breaks.`,
+              'Chain Verified',
+            );
+            document.getElementById('chain-badge').textContent = 'Chain Verified';
+            document.getElementById('chain-badge').className =
+              'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+          } else {
+            DocuVaultToast.error(
+              `Chain broken at seq ${body.data?.brokenAtSeq}!`,
+              'Tamper Detected',
+            );
+            document.getElementById('chain-badge').textContent = 'Chain Compromised';
+            document.getElementById('chain-badge').className =
+              'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300';
+          }
+        } catch (e) {
+          DocuVaultToast.error('Verification failed.', 'Error');
+        }
+      }
+
+      async function verifyAllOrgFiles() {
+        const token = localStorage.getItem('dv_token');
+        DocuVaultToast.info('Re-hashing all organisation files across storage...', 'Storage Scan');
+
+        try {
+          const res = await fetch('/api/v1/audit/verify-all', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          const body = await res.json();
+          const data = body.data || {};
+          const modal = document.getElementById('batch-verify-modal');
+          const results = document.getElementById('batch-verify-results');
+
+          results.innerHTML = `
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+                <span class="text-[10px] uppercase font-bold text-text-muted">Total Files</span>
+                <span class="block text-base font-bold text-space-indigo mt-1">${data.totalChecked || 0}</span>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span class="text-[10px] uppercase font-bold text-emerald-700">Verified</span>
+                <span class="block text-base font-bold text-emerald-800 mt-1">${(data.totalChecked || 0) - (data.tamperedCount || 0)}</span>
+              </div>
+              <div class="p-3 rounded-xl ${data.tamperedCount > 0 ? 'bg-red-50 border-red-200' : 'bg-warm-bg border-warm-border'}">
+                <span class="text-[10px] uppercase font-bold ${data.tamperedCount > 0 ? 'text-red-700' : 'text-text-muted'}">Tampered</span>
+                <span class="block text-base font-bold ${data.tamperedCount > 0 ? 'text-red-800' : 'text-space-indigo'} mt-1">${data.tamperedCount || 0}</span>
+              </div>
+            </div>
+            <div class="p-3 rounded-xl ${data.allVerified ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-red-100 text-red-900 border border-red-300'} font-bold text-center">
+              ${data.allVerified ? 'All storage files match immutable database SHA-256 ledger.' : 'Tampered files detected in storage! Audit review required.'}
+            </div>
+          `;
+
+          modal.classList.remove('hidden');
+          if (data.allVerified) {
+            DocuVaultToast.success('Batch storage verification clean.', 'Verified');
+          } else {
+            DocuVaultToast.error(
+              `${data.tamperedCount} tampered files detected!`,
+              'Integrity Failure',
+            );
+          }
+        } catch (e) {
+          DocuVaultToast.error('Batch verification failed.', 'Error');
         }
       }
 
