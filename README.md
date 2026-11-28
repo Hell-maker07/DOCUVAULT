@@ -30,7 +30,7 @@ Built step by step, alternating between members. Each step is committed as soon 
 | 7   | Saubhagya  | Ed25519 signatures (+ `signatures` table migration)    | ✅ Done    |
 | 8   | Sakshi     | Document upload and verified download APIs             | ✅ Done    |
 | 9   | Saubhagya  | React frontend: Auth UI + Admin dashboard              | ✅ Done    |
-| 10  | Sakshi     | React Vault UI, upload form, audit viewer              | ⏳         |
+| 10  | Sakshi     | React / Web Vault UI, upload form, audit viewer        | ✅ Done    |
 | 11  | Unassigned | Platform Super Admin Dashboard                         | 📋 Planned |
 
 > **Note on Step 11:** Step 11 is an additional standalone platform phase planned after Steps 9 and 10. It is currently unassigned, separate from the responsibilities of Member 1 and Member 2, and represents a planned specification rather than existing functionality.
@@ -243,40 +243,35 @@ Step 9 implements the web client infrastructure, tenant onboarding, authenticati
   - `tests/users.persistence.test.js`: 16 tests verifying Neon PostgreSQL database persistence, employee creation, permission updates, department cascades, and multi-tenant isolation.
   - `tests/vault.nav.test.js`: 11 tests verifying all 9 Step 9 navigation and RBAC flows.
 
-### Frontend Auth UI, Organisation Admin Dashboard & Vault Navigation (Step 9)
+### Vault Workspace UI, Verified Intake & Audit Log Viewer (Step 10)
 
-Step 9 implements the web client infrastructure, tenant onboarding, authentication interfaces, the full Organisation Admin Dashboard, and bidirectional Vault navigation with RBAC enforcement:
+Step 10 implements the full document vault client interface, verified file intake, version history, tamper detection, and hash-chained audit viewer:
 
-- **Web Client Pipeline & Hardened Security (`public/`):**
-  - Static asset serving mounted via Express with custom Content Security Policy (CSP) directives permitting Tailwind CSS CDN, Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`), and embedded webview runners.
-  - Reusable toast notification module (`public/toast.js`) providing non-blocking visual feedback for asynchronous operations.
-- **Tenant Onboarding & Authentication UI (`public/login.html`, `public/register.html`, `public/index.html`):**
-  - Official brand palette styling: **Soft Fawn** (`#B59778`), **Space Indigo** (`#1E2952`), and **Dusk Blue** (`#2E5090`).
-  - Streamlined login interface with client-side format validation, loading spinner states, credential submission against `POST /api/v1/auth/login`, and session JWT storage.
-  - Multi-step organisation registration with instant bootstrap via `POST /api/v1/orgs`, immediately redirecting initial administrators directly to the Organisation Admin Dashboard (`/dashboard`).
-  - Session dispatch gateway in `index.html` routing authenticated users to `/home.html` and unauthenticated sessions to `/login.html`.
-- **Organisation Admin Backend APIs (`src/modules/`):**
-  - Department hierarchy and dictionary endpoints (`/api/v1/departments`) with unique code constraints and member protection.
-  - Position management (`/api/v1/positions`) linking clearance levels (1–4), departmental scopes, and permission sets.
-  - User and employee administration (`/api/v1/users`) supporting secure password hashing, department/position foreign-key validation, and granular permission editing (`VIEW`, `UPLOAD`, `EDIT`, `SIGN`, `SHARE`, `AUDIT`, `MANAGE_ORG`).
-  - Transactional persistence in Neon PostgreSQL ensuring all employee modifications persist reliably across restarts and page reloads.
-- **Organisation Admin Dashboard UI (`public/dashboard.html`):**
-  - Live metric summary cards: Total Departments, Positions, and Active Members.
-  - Searchable and filterable data tables for departments, positions, and organisation members.
-  - Modal workflows: Create Department, Configure Position & Clearance, Add Member, Edit Member Permissions, and Member Deactivation with audit logging.
-  - Navigation options: "Take Me to Vault" sidebar button (`id="nav-btn-vault"`) and user profile dropdown link (`id="dropdown-vault-link"`).
-  - RBAC protection: Automatically redirects users lacking the `MANAGE_ORG` permission to `/home.html`.
-- **Temporary Home Page & Vault Navigation (`public/home.html`):**
-  - Polished, responsive landing page served directly at `/home` and `/vault`.
-  - Dynamic user profile greeting and organisation metadata resolved from `GET /api/v1/auth/me`.
-  - Displays preparation notice: _"Your Vault workspace is being prepared. Document management features will be available soon."_
-  - Dedicated "Organisation Administration" access button dynamically revealed strictly to users with `MANAGE_ORG` permission (hidden for regular employees).
-  - Normal login navigation routes all standard employee and administrator logins to `/home.html`.
-  - Preserves clean modular boundaries for Sakshi's upcoming Step 10 Vault UI (zero document uploads, mock lists, or audit viewers introduced).
-- Proven by comprehensive acceptance tests across 3 suites (48 tests total):
-  - `tests/auth.ui.test.js`: 21 tests validating static routing, registration/login forms, CSP headers, and dashboard modal elements.
-  - `tests/users.persistence.test.js`: 16 tests verifying Neon PostgreSQL database persistence, employee creation, permission updates, department cascades, and multi-tenant isolation.
-  - `tests/vault.nav.test.js`: 11 tests verifying all 9 Step 9 navigation and RBAC flows.
+- **Vault Explorer & Document Grid (`public/home.html` at `/home` and `/vault`):**
+  - Search toolbar with real-time debounced full-text search against `GET /api/v1/documents?q=...`.
+  - Dynamic workspace switcher filtering documents by departmental enclaves.
+  - Card grid displaying document classification badges (Level 1: Unclassified, Level 2: Confidential, Level 3: Secret, Level 4: Top Secret), document type, workspace tag, and current version number.
+- **Verified Document Intake & Upload Dropzone:**
+  - Drag-and-drop file dropzone (`id="document-upload-dropzone"`) with client-side SHA-256 fingerprint preview via Web Crypto.
+  - Strict classification selector capped at the user's active clearance level.
+  - Multipart upload form submitting to `POST /api/v1/workspaces/:id/documents` with compensating rollback on failure.
+- **Concurrency-Safe Versioning & Document Details Drawer:**
+  - Modal view displaying full metadata, sequential version history (v1, v2, ...), timestamps, change notes, and registered digital signatures.
+  - "Upload New Version" form (gated to users with `EDIT` permission) submitting to `POST /api/v1/documents/:id/versions` protected by database row locks.
+  - On-demand document integrity scanner (`POST /api/v1/documents/:id/verify`) comparing physical storage hashes with database records.
+- **Streaming Verified Download with Tamper Detection:**
+  - Direct file streaming from `/api/v1/documents/:id/versions/:no/download` verifying SHA-256 integrity on the fly.
+  - Emits `X-DocuVault-SHA256` and `X-DocuVault-Integrity: VERIFIED` headers on clean files.
+  - Immediately detects tampered files, returning HTTP 409 `INTEGRITY_FAILURE`, displaying prominent red alert banners, and recording `VERIFY FAILED` in the audit ledger.
+- **Ed25519 Digital Signatures:**
+  - Version signing button (gated to `SIGN` permission) calling `POST /api/v1/documents/:id/versions/:no/sign`.
+  - Signature badges detailing signer identity, timestamp, and verification status.
+- **Cryptographic Audit Log Viewer:**
+  - Dedicated Audit Ledger tab (`id="audit-log-viewer"`) accessible to users with `AUDIT` permission.
+  - Displays sequential event logs (`Seq #`, action, outcome, actor, timestamp, prev_hash, and chain hash).
+  - "Verify Chain" action validating sequential SHA-256 hash pointers (`GET /api/v1/audit/verify-chain`).
+  - "Verify All Files" batch action scanning all stored files across the organization against the ledger (`POST /api/v1/audit/verify-all`).
+- Proven by comprehensive acceptance tests across `tests/vault.ui.test.js` (13 tests) and `tests/vault.nav.test.js` (11 tests).
 
 ### Platform Super Admin Dashboard (Step 11 — Planned Phase)
 
