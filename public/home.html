@@ -3,96 +3,135 @@
   <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <meta content="web_standard" name="shell-type" />
     <title>DOCUVAULT - Secure Vault Workspace</title>
 
-    <!-- Google Fonts & Icons -->
+    <!-- Google Fonts & Icons (Strict parity with dashboard.html & login.html) -->
     <link href="https://fonts.googleapis.com" rel="preconnect" />
-    <link crossorigin href="https://fonts.gstatic.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
       rel="stylesheet"
     />
 
-    <!-- Tailwind CSS with strict DocuVault brand palette -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <script id="tailwind-config">
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              fawn: '#B59778',
-              'fawn-hover': '#A58564',
-              'fawn-light': '#D4C2B0',
-              'fawn-subtle': '#F7F4F0',
-              'fawn-surface': '#F4EFEA',
-              'space-indigo': '#1E2952',
-              'space-indigo-dark': '#151D3B',
-              'space-indigo-light': '#2A3A75',
-              'dusk-blue': '#2E5090',
-              'dusk-blue-subtle': '#EBF0F8',
-              'warm-bg': '#FAF8F5',
-              'warm-surface': '#FFFFFF',
-              'warm-border': '#E5DFD7',
-              'text-primary': '#1E2952',
-              'text-muted': '#6E6A64',
-            },
-            fontFamily: {
-              sans: ['Inter', 'sans-serif'],
-              display: ['Plus Jakarta Sans', 'sans-serif'],
-            },
-          },
-        },
-      };
-    </script>
     <style>
-      body {
-        font-family: 'Inter', sans-serif;
-        background-color: #faf8f5;
+      :root {
+        --color-fawn: #b59778;
+        --color-indigo: #1e2952;
+        --color-dusk: #2e5090;
+        --color-surface: #faf8f5;
+        --color-border: #e4d9cf;
       }
-      h1,
-      h2,
-      h3,
-      h4 {
-        font-family: 'Plus Jakarta Sans', sans-serif;
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--color-surface);
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        color: var(--color-indigo);
+        -webkit-font-smoothing: antialiased;
       }
       .custom-scrollbar::-webkit-scrollbar {
         width: 6px;
         height: 6px;
       }
       .custom-scrollbar::-webkit-scrollbar-track {
-        background: #f4efea;
+        background: #f5f1eb;
       }
       .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: #d4c2b0;
-        border-radius: 3px;
+        background: #e4d9cf;
+        border-radius: 9999px;
       }
       .custom-scrollbar::-webkit-scrollbar-thumb:hover {
         background: #b59778;
       }
+      .hidden {
+        display: none !important;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .modal-backdrop {
+        background: rgba(30, 41, 82, 0.45);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+      }
+      .input-error {
+        border-color: #dc2626 !important;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15) !important;
+      }
     </style>
+
+    <!-- Tailwind CSS with strict DocuVault brand palette tokens -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              fawn: '#B59778', // Soft Fawn (Primary buttons, selected actions, highlights)
+              'fawn-hover': '#A28364',
+              'fawn-light': '#E4D9CF', // Warm borders
+              'fawn-subtle': '#F5F1EB', // Light neutral surface
+              'fawn-surface': '#FAF8F5', // Main warm background
+              'space-indigo': '#1E2952', // Space Indigo (Sidebar, headings, structure)
+              'space-indigo-hover': '#2B3B6F',
+              'space-indigo-dark': '#151D3B',
+              'space-indigo-light': '#2B3B6F',
+              'dusk-blue': '#2E5090', // Dusk Blue (Accents, icons, metadata)
+              'dusk-blue-light': '#EFF4FA', // Soft blue surface
+              'dusk-blue-subtle': '#EFF4FA',
+              'warm-border': '#E4D9CF', // Subtle warm borders (#E4D9CF / #E5DFD7)
+              'warm-border-alt': '#E5DFD7',
+              'warm-bg': '#FAF8F5',
+              'warm-surface': '#FFFFFF',
+              'text-main': '#1E2952',
+              'text-primary': '#1E2952',
+              'text-muted': '#68615A',
+              'surface-card': '#FFFFFF',
+            },
+            fontFamily: {
+              sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+              inter: ['Inter', 'sans-serif'],
+              display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            },
+          },
+        },
+      };
+    </script>
   </head>
-  <body class="min-h-screen flex flex-col bg-warm-bg text-text-primary antialiased">
+  <body
+    class="bg-fawn-surface font-sans text-space-indigo antialiased min-h-screen flex flex-col selection:bg-fawn/20 selection:text-space-indigo"
+  >
     <!-- TOP NAVIGATION BAR -->
-    <header class="bg-white border-b border-warm-border sticky top-0 z-30 shadow-xs">
+    <header
+      class="bg-surface-card border-b border-warm-border sticky top-0 z-30 shadow-[0_1px_6px_rgba(30,41,82,0.03)]"
+    >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <!-- Logo and Brand -->
-        <div class="flex items-center gap-3">
+        <a href="/home.html" class="flex items-center gap-3 group">
           <div
-            class="w-10 h-10 rounded-xl bg-space-indigo flex items-center justify-center text-fawn shadow-xs"
+            class="w-10 h-10 rounded-xl bg-space-indigo flex items-center justify-center text-fawn shadow-xs group-hover:bg-space-indigo-hover transition-colors"
           >
             <span class="material-symbols-outlined text-[24px]">shield</span>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-display font-bold text-lg tracking-tight text-space-indigo"
+              <span class="font-sans font-bold text-lg tracking-tight text-space-indigo"
                 >DOCUVAULT</span
               >
               <span
-                class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-fawn/15 text-fawn border border-fawn/30 uppercase tracking-wider"
+                class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-fawn/15 text-space-indigo border border-fawn/30 uppercase tracking-wider"
                 >Vault Active</span
               >
             </div>
@@ -100,26 +139,26 @@
               Digital Locker Enclave
             </p>
           </div>
-        </div>
+        </a>
 
         <!-- View Switcher Tabs (Documents vs Audit Ledger) -->
         <div
-          class="hidden sm:flex items-center gap-1 bg-warm-bg p-1 rounded-xl border border-warm-border"
+          class="hidden sm:flex items-center gap-1 bg-fawn-subtle p-1 rounded-xl border border-warm-border"
         >
           <button
             id="tab-btn-docs"
             onclick="switchView('docs')"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs cursor-pointer"
           >
             <span class="flex items-center gap-1.5">
-              <span class="material-symbols-outlined text-[16px]">folder_shared</span>
+              <span class="material-symbols-outlined text-[16px] text-fawn">folder_shared</span>
               <span>Vault Documents</span>
             </span>
           </button>
           <button
             id="tab-btn-audit"
             onclick="switchView('audit')"
-            class="audit-only hidden px-3.5 py-1.5 rounded-lg text-xs font-medium text-text-muted hover:text-space-indigo transition-all"
+            class="audit-only hidden px-3.5 py-1.5 rounded-lg text-xs font-semibold text-text-muted hover:text-space-indigo transition-all cursor-pointer"
           >
             <span class="flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[16px]">verified</span>
@@ -134,7 +173,7 @@
           <a
             href="/dashboard.html"
             id="nav-admin-dashboard-btn"
-            class="admin-only hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            class="admin-only hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-space-indigo hover:bg-space-indigo-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             title="Open Organisation Admin Dashboard"
           >
             <span class="material-symbols-outlined text-[16px] text-fawn"
@@ -150,7 +189,7 @@
           >
             <div
               id="topbar-user-avatar"
-              class="w-7 h-7 rounded-full bg-fawn text-white font-bold text-xs flex items-center justify-center shadow-xs"
+              class="w-7 h-7 rounded-full bg-fawn text-white font-bold text-xs flex items-center justify-center shadow-xs shrink-0"
             >
               U
             </div>
@@ -169,7 +208,7 @@
             type="button"
             id="topbar-logout-btn"
             onclick="handleLogout()"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-warm-border text-xs font-medium text-text-muted hover:text-red-700 hover:bg-red-50 hover:border-red-200 transition-colors cursor-pointer"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-warm-border text-xs font-semibold text-text-muted hover:text-red-700 hover:bg-red-50 hover:border-red-200 transition-colors cursor-pointer"
             title="Sign out of secure enclave"
           >
             <span class="material-symbols-outlined text-[16px]">logout</span>
@@ -182,7 +221,7 @@
     <!-- MAIN VAULT CONTENT -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       <!-- HERO WELCOME & METRICS SECTION -->
-      <section class="bg-white rounded-2xl border border-warm-border shadow-xs p-6 sm:p-8">
+      <section class="bg-surface-card rounded-2xl border border-warm-border shadow-xs p-6 sm:p-8">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div class="space-y-2 max-w-2xl">
             <div class="inline-flex items-center gap-2">
@@ -194,12 +233,12 @@
               </span>
               <span
                 id="user-clearance-badge"
-                class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-dusk-blue-subtle text-dusk-blue border border-dusk-blue/20"
+                class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-dusk-blue-light text-dusk-blue border border-dusk-blue/20"
               >
                 Clearance Level 1
               </span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-space-indigo tracking-tight">
+            <h1 class="text-2xl sm:text-3xl font-bold text-space-indigo tracking-tight">
               Welcome to DocuVault
             </h1>
             <p id="welcome-subtext" class="text-xs sm:text-sm text-text-muted leading-relaxed">
@@ -213,15 +252,15 @@
             <button
               id="open-upload-modal-btn"
               onclick="openUploadModal()"
-              class="upload-only hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              class="upload-only hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-fawn hover:bg-fawn-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             >
-              <span class="material-symbols-outlined text-[18px] text-fawn">upload_file</span>
+              <span class="material-symbols-outlined text-[18px]">upload_file</span>
               <span>Upload Document</span>
             </button>
             <button
               id="open-create-ws-btn"
               onclick="openWorkspaceModal()"
-              class="upload-only hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-warm-bg hover:bg-fawn-subtle border border-warm-border text-space-indigo text-xs font-semibold transition-colors cursor-pointer"
+              class="upload-only hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-fawn-subtle hover:bg-fawn-light/60 border border-warm-border text-space-indigo text-xs font-semibold transition-colors cursor-pointer"
             >
               <span class="material-symbols-outlined text-[18px] text-fawn">create_new_folder</span>
               <span>New Workspace</span>
@@ -234,7 +273,7 @@
       <section id="view-documents" class="space-y-6">
         <!-- SEARCH & FILTER TOOLBAR -->
         <div
-          class="bg-white rounded-xl border border-warm-border p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4"
+          class="bg-surface-card rounded-xl border border-warm-border p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4"
         >
           <!-- Search Input with Debounce -->
           <div class="relative w-full md:w-96">
@@ -247,7 +286,7 @@
               id="vault-search-input"
               placeholder="Full-text search documents..."
               oninput="handleSearch(this.value)"
-              class="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn focus:border-fawn transition-all"
+              class="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-warm-border bg-fawn-surface text-space-indigo placeholder:text-text-muted focus:bg-white focus:outline-none focus:border-dusk-blue transition-all"
             />
           </div>
 
@@ -263,7 +302,7 @@
               <select
                 id="workspace-filter-select"
                 onchange="handleFilterChange()"
-                class="text-xs py-1.5 pl-3 pr-8 rounded-lg border border-warm-border bg-warm-bg text-space-indigo font-medium focus:ring-1 focus:ring-fawn focus:border-fawn"
+                class="text-xs py-1.5 pl-3 pr-8 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo font-medium focus:bg-white focus:border-dusk-blue focus:outline-none cursor-pointer"
               >
                 <option value="">All Reachable Workspaces</option>
               </select>
@@ -272,7 +311,7 @@
             <!-- Refresh Button -->
             <button
               onclick="loadDocuments()"
-              class="p-2 rounded-lg border border-warm-border hover:bg-fawn-subtle text-text-muted hover:text-space-indigo transition-colors"
+              class="p-2 rounded-lg border border-warm-border hover:bg-fawn-subtle text-text-muted hover:text-space-indigo transition-colors cursor-pointer"
               title="Refresh Documents"
             >
               <span class="material-symbols-outlined text-[18px]">refresh</span>
@@ -284,7 +323,7 @@
         <div id="vault-document-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           <!-- Dynamic document cards rendered here -->
           <div
-            class="col-span-full py-16 text-center text-text-muted bg-white rounded-xl border border-warm-border"
+            class="col-span-full py-16 text-center text-text-muted bg-surface-card rounded-xl border border-warm-border"
           >
             <span class="material-symbols-outlined text-4xl text-fawn/60 animate-spin"
               >progress_activity</span
@@ -297,7 +336,7 @@
       <!-- VIEW 2: AUDIT LEDGER VIEWER -->
       <section id="view-audit" class="hidden space-y-6">
         <!-- AUDIT LEDGER CARD -->
-        <div class="bg-white rounded-2xl border border-warm-border shadow-xs p-6 space-y-6">
+        <div class="bg-surface-card rounded-2xl border border-warm-border shadow-xs p-6 space-y-6">
           <div
             class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-warm-border/60 pb-5"
           >
@@ -307,7 +346,7 @@
                 <h2 class="text-lg font-bold text-space-indigo">Cryptographic Audit Ledger</h2>
                 <span
                   id="chain-badge"
-                  class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"
+                  class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"
                 >
                   Chain Verified
                 </span>
@@ -321,7 +360,7 @@
             <div class="flex items-center gap-2.5">
               <button
                 onclick="verifyAuditChain()"
-                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-warm-bg hover:bg-fawn-subtle border border-warm-border text-xs font-semibold text-space-indigo transition-colors"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-fawn-subtle hover:bg-fawn-light/60 border border-warm-border text-xs font-semibold text-space-indigo transition-colors cursor-pointer"
                 title="Verify cryptographic hash continuity across all audit records"
               >
                 <span class="material-symbols-outlined text-[16px] text-fawn">link</span>
@@ -329,10 +368,10 @@
               </button>
               <button
                 onclick="verifyAllOrgFiles()"
-                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold transition-colors"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-fawn hover:bg-fawn-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 title="Re-hash every physical file in storage against the ledger"
               >
-                <span class="material-symbols-outlined text-[16px] text-fawn">verified_user</span>
+                <span class="material-symbols-outlined text-[16px]">verified_user</span>
                 <span>Verify All Files</span>
               </button>
             </div>
@@ -345,7 +384,7 @@
           >
             <table class="w-full text-left text-xs divide-y divide-warm-border">
               <thead
-                class="bg-warm-bg text-[11px] font-bold uppercase tracking-wider text-text-muted"
+                class="bg-fawn-subtle border-b border-warm-border text-text-muted uppercase text-[10px] tracking-wider font-semibold"
               >
                 <tr>
                   <th class="px-4 py-3">Seq #</th>
@@ -370,17 +409,17 @@
       </section>
     </main>
 
-    <!-- DOCUMENT DETAILS & VERSION HISTORY MODAL -->
+    <!-- DOCUMENT DETAILS & VERSION HISTORY MODAL (DRAWER) -->
     <div
       id="document-details-modal"
-      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 overflow-y-auto"
     >
       <div
-        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+        class="bg-surface-card rounded-2xl border border-warm-border shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden"
       >
         <!-- Modal Header -->
         <div
-          class="px-6 py-4 border-b border-warm-border flex items-center justify-between bg-warm-bg"
+          class="px-6 py-4 border-b border-warm-border flex items-center justify-between bg-fawn-surface"
         >
           <div class="flex items-center gap-2.5">
             <span class="material-symbols-outlined text-[22px] text-fawn">description</span>
@@ -394,7 +433,7 @@
           <button
             onclick="closeDetailsModal()"
             id="close-details-modal-btn"
-            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+            class="p-1.5 rounded-lg text-text-muted hover:text-space-indigo hover:bg-fawn-subtle cursor-pointer transition-colors"
           >
             <span class="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -404,7 +443,7 @@
         <div class="p-6 overflow-y-auto space-y-6 custom-scrollbar">
           <!-- Overview Cards -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+            <div class="p-3 rounded-xl bg-fawn-surface border border-warm-border">
               <span class="text-[10px] font-bold uppercase text-text-muted block"
                 >Classification</span
               >
@@ -414,7 +453,7 @@
                 >Level 1</span
               >
             </div>
-            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+            <div class="p-3 rounded-xl bg-fawn-surface border border-warm-border">
               <span class="text-[10px] font-bold uppercase text-text-muted block">Workspace</span>
               <span
                 id="modal-doc-workspace"
@@ -422,7 +461,7 @@
                 >Default</span
               >
             </div>
-            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+            <div class="p-3 rounded-xl bg-fawn-surface border border-warm-border">
               <span class="text-[10px] font-bold uppercase text-text-muted block">Versions</span>
               <span
                 id="modal-doc-version-count"
@@ -430,7 +469,7 @@
                 >1 Version</span
               >
             </div>
-            <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+            <div class="p-3 rounded-xl bg-fawn-surface border border-warm-border">
               <span class="text-[10px] font-bold uppercase text-text-muted block">Integrity</span>
               <span
                 id="modal-doc-integrity-badge"
@@ -463,7 +502,7 @@
             <button
               id="modal-verify-btn"
               onclick="verifyCurrentDocument()"
-              class="px-3 py-1.5 rounded-lg bg-white border border-warm-border text-xs font-bold text-space-indigo hover:bg-warm-bg transition-colors shadow-xs"
+              class="px-3.5 py-1.5 rounded-lg bg-white border border-warm-border text-xs font-semibold text-space-indigo hover:bg-fawn-surface transition-colors shadow-xs cursor-pointer"
             >
               Verify Now
             </button>
@@ -486,13 +525,13 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-[11px] font-semibold text-text-muted mb-1"
-                    >Select File</label
+                    >Select File *</label
                   >
                   <input
                     type="file"
                     id="new-version-file"
                     required
-                    class="block w-full text-xs text-text-muted file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-space-indigo file:text-white hover:file:bg-space-indigo-light"
+                    class="block w-full text-xs text-text-muted file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-space-indigo file:text-white hover:file:bg-space-indigo-hover cursor-pointer"
                   />
                 </div>
                 <div>
@@ -503,14 +542,14 @@
                     type="text"
                     id="new-version-note"
                     placeholder="e.g. Revised figures for Q3"
-                    class="w-full text-xs py-1.5 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+                    class="w-full text-xs py-1.5 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
                   />
                 </div>
               </div>
               <button
                 type="submit"
                 id="submit-version-btn"
-                class="px-4 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold transition-colors shadow-xs cursor-pointer"
+                class="px-4 py-2 rounded-lg bg-fawn hover:bg-fawn-hover text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer"
               >
                 Submit New Version
               </button>
@@ -533,10 +572,10 @@
     <!-- DOCUMENT INTAKE / UPLOAD MODAL -->
     <div
       id="document-upload-modal"
-      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 overflow-y-auto"
     >
       <div
-        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-xl w-full p-6 space-y-5"
+        class="bg-surface-card rounded-2xl border border-warm-border shadow-2xl max-w-xl w-full p-6 space-y-5"
       >
         <div class="flex items-center justify-between border-b border-warm-border/60 pb-3">
           <div class="flex items-center gap-2">
@@ -546,7 +585,7 @@
           <button
             onclick="closeUploadModal()"
             id="close-upload-modal-btn"
-            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+            class="p-1.5 rounded-lg text-text-muted hover:text-space-indigo hover:bg-fawn-subtle cursor-pointer transition-colors"
           >
             <span class="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -561,7 +600,7 @@
           <div
             id="document-upload-dropzone"
             onclick="document.getElementById('file-upload-input').click()"
-            class="border-2 border-dashed border-warm-border hover:border-fawn rounded-xl p-6 text-center cursor-pointer transition-colors bg-warm-bg hover:bg-fawn-subtle"
+            class="border-2 border-dashed border-warm-border hover:border-fawn rounded-xl p-6 text-center cursor-pointer transition-colors bg-fawn-surface hover:bg-fawn-subtle"
           >
             <input
               type="file"
@@ -590,7 +629,7 @@
               <select
                 id="upload-workspace-select"
                 required
-                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
               ></select>
             </div>
             <div>
@@ -598,7 +637,7 @@
               <select
                 id="upload-doc-type-select"
                 required
-                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
               ></select>
             </div>
           </div>
@@ -610,7 +649,7 @@
               id="upload-title-input"
               required
               placeholder="e.g. Q4 Audit Compliance Report"
-              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
             />
           </div>
 
@@ -620,7 +659,7 @@
               <select
                 id="upload-classification-select"
                 required
-                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
               >
                 <option value="1">Level 1 - Unclassified</option>
                 <option value="2">Level 2 - Confidential</option>
@@ -634,7 +673,7 @@
                 type="text"
                 id="upload-desc-input"
                 placeholder="Optional document summary"
-                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+                class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
               />
             </div>
           </div>
@@ -643,14 +682,14 @@
             <button
               type="button"
               onclick="closeUploadModal()"
-              class="px-4 py-2 rounded-lg border border-warm-border text-text-muted hover:bg-warm-bg transition-colors"
+              class="px-3.5 py-2 rounded-lg border border-warm-border text-xs font-medium text-text-muted hover:text-space-indigo hover:bg-fawn-subtle transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               id="submit-upload-btn"
-              class="px-5 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white font-bold transition-colors shadow-xs"
+              class="px-5 py-2 rounded-lg bg-fawn hover:bg-fawn-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             >
               Upload & Fingerprint
             </button>
@@ -662,10 +701,10 @@
     <!-- CREATE WORKSPACE MODAL -->
     <div
       id="create-workspace-modal"
-      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4"
+      class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4"
     >
       <div
-        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-md w-full p-6 space-y-4 text-xs"
+        class="bg-surface-card rounded-2xl border border-warm-border shadow-2xl max-w-md w-full p-6 space-y-4 text-xs"
       >
         <div class="flex items-center justify-between border-b border-warm-border/60 pb-3">
           <div class="flex items-center gap-2">
@@ -674,7 +713,7 @@
           </div>
           <button
             onclick="closeWorkspaceModal()"
-            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+            class="p-1.5 rounded-lg text-text-muted hover:text-space-indigo hover:bg-fawn-subtle cursor-pointer transition-colors"
           >
             <span class="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -688,7 +727,7 @@
               id="ws-name-input"
               required
               placeholder="e.g. Audit Enclave 2026"
-              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
             />
           </div>
           <div>
@@ -696,7 +735,7 @@
             <select
               id="ws-dept-select"
               required
-              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
             ></select>
           </div>
           <div>
@@ -705,7 +744,7 @@
               type="text"
               id="ws-desc-input"
               placeholder="e.g. Sensitive project repository"
-              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-warm-bg focus:bg-white focus:outline-none focus:ring-1 focus:ring-fawn"
+              class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
             />
           </div>
 
@@ -713,13 +752,13 @@
             <button
               type="button"
               onclick="closeWorkspaceModal()"
-              class="px-4 py-2 rounded-lg border border-warm-border text-text-muted hover:bg-warm-bg transition-colors"
+              class="px-3.5 py-2 rounded-lg border border-warm-border text-xs font-medium text-text-muted hover:text-space-indigo hover:bg-fawn-subtle transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              class="px-5 py-2 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white font-bold transition-colors shadow-xs"
+              class="px-5 py-2 rounded-lg bg-fawn hover:bg-fawn-hover text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             >
               Create Workspace
             </button>
@@ -731,10 +770,10 @@
     <!-- BATCH VERIFICATION RESULTS MODAL -->
     <div
       id="batch-verify-modal"
-      class="hidden fixed inset-0 z-50 bg-space-indigo/50 backdrop-blur-xs flex items-center justify-center p-4"
+      class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4"
     >
       <div
-        class="bg-white rounded-2xl border border-warm-border shadow-xl max-w-lg w-full p-6 space-y-4 text-xs"
+        class="bg-surface-card rounded-2xl border border-warm-border shadow-2xl max-w-lg w-full p-6 space-y-4 text-xs"
       >
         <div class="flex items-center justify-between border-b border-warm-border/60 pb-3">
           <div class="flex items-center gap-2">
@@ -743,7 +782,7 @@
           </div>
           <button
             onclick="document.getElementById('batch-verify-modal').classList.add('hidden')"
-            class="p-1 rounded-lg text-text-muted hover:text-space-indigo hover:bg-warm-border/40"
+            class="p-1.5 rounded-lg text-text-muted hover:text-space-indigo hover:bg-fawn-subtle cursor-pointer transition-colors"
           >
             <span class="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -757,7 +796,7 @@
 
     <!-- FOOTER -->
     <footer
-      class="bg-white border-t border-warm-border py-4 text-center text-xs text-text-muted mt-auto"
+      class="bg-surface-card border-t border-warm-border py-4 text-center text-xs text-text-muted mt-auto"
     >
       <div
         class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2"
@@ -875,6 +914,7 @@
           // Load Workspaces, Document Types, and initial documents
           await Promise.all([loadWorkspaces(), loadDocTypes()]);
           await loadDocuments();
+          setupDropzoneListeners();
         } catch (err) {
           console.error('Session load error:', err);
         }
@@ -891,17 +931,17 @@
           viewDocs.classList.remove('hidden');
           viewAudit.classList.add('hidden');
           btnDocs.className =
-            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs';
+            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs cursor-pointer';
           btnAudit.className =
-            'audit-only px-3.5 py-1.5 rounded-lg text-xs font-medium text-text-muted hover:text-space-indigo transition-all';
+            'audit-only px-3.5 py-1.5 rounded-lg text-xs font-semibold text-text-muted hover:text-space-indigo transition-all cursor-pointer';
           loadDocuments();
         } else {
           viewDocs.classList.add('hidden');
           viewAudit.classList.remove('hidden');
           btnAudit.className =
-            'audit-only px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs';
+            'audit-only px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-space-indigo shadow-xs cursor-pointer';
           btnDocs.className =
-            'px-3.5 py-1.5 rounded-lg text-xs font-medium text-text-muted hover:text-space-indigo transition-all';
+            'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-text-muted hover:text-space-indigo transition-all cursor-pointer';
           loadAuditLogs();
         }
       }
@@ -1002,7 +1042,7 @@
 
           if (docs.length === 0) {
             grid.innerHTML = `
-              <div class="col-span-full py-16 text-center bg-white rounded-xl border border-warm-border p-8">
+              <div class="col-span-full py-16 text-center bg-surface-card rounded-2xl border border-warm-border p-8">
                 <span class="material-symbols-outlined text-4xl text-fawn/40">folder_open</span>
                 <p class="text-sm font-bold text-space-indigo mt-2">No documents found</p>
                 <p class="text-xs text-text-muted mt-1">No accessible documents match your current scope and query.</p>
@@ -1030,20 +1070,20 @@
       }
 
       function getClassificationColor(level) {
-        switch (level) {
+        switch (Number(level)) {
           case 4:
-            return 'bg-purple-100 text-purple-900 border-purple-300';
+            return 'bg-purple-50 text-purple-900 border-purple-200';
           case 3:
-            return 'bg-red-100 text-red-900 border-red-300';
+            return 'bg-amber-50 text-amber-900 border-amber-200';
           case 2:
-            return 'bg-amber-100 text-amber-900 border-amber-300';
+            return 'bg-blue-50 text-blue-800 border-blue-200';
           default:
-            return 'bg-emerald-100 text-emerald-900 border-emerald-300';
+            return 'bg-emerald-50 text-emerald-800 border-emerald-200';
         }
       }
 
       function getClassificationName(level) {
-        switch (level) {
+        switch (Number(level)) {
           case 4:
             return 'Top Secret';
           case 3:
@@ -1056,22 +1096,27 @@
       }
 
       function renderDocumentCard(doc) {
-        const classColor = getClassificationColor(doc.classificationLevel);
-        const className = getClassificationName(doc.classificationLevel);
-        const updatedDate = new Date(doc.updatedAt || doc.createdAt).toLocaleDateString();
+        const classification = doc.classification ?? doc.classificationLevel ?? 1;
+        const classColor = getClassificationColor(classification);
+        const className = getClassificationName(classification);
+        const workspaceName = doc.workspace?.name || doc.workspaceName || 'Vault Workspace';
+        const versionNo = doc.latestVersion?.versionNo ?? doc.currentVersionNo ?? 1;
+        const updatedDate = new Date(
+          doc.latestVersion?.uploadedAt || doc.updatedAt || doc.createdAt,
+        ).toLocaleDateString();
 
         return `
-          <div class="bg-white rounded-xl border border-warm-border p-5 shadow-xs hover:border-fawn transition-all flex flex-col justify-between space-y-4">
+          <div class="bg-surface-card rounded-2xl border border-warm-border p-5 shadow-xs hover:border-fawn/60 transition-all flex flex-col justify-between space-y-4 group">
             <div class="space-y-2">
               <div class="flex items-start justify-between gap-2">
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${classColor}">
-                  Level ${doc.classificationLevel} • ${className}
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${classColor}">
+                  Level ${classification} • ${className}
                 </span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-warm-bg text-text-muted border border-warm-border">
-                  v${doc.currentVersionNo || 1}
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-fawn-subtle text-space-indigo border border-warm-border/80">
+                  v${versionNo}
                 </span>
               </div>
-              <h3 class="font-bold text-sm text-space-indigo leading-snug line-clamp-2" title="${doc.title}">
+              <h3 class="font-bold text-sm text-space-indigo leading-snug line-clamp-2 group-hover:text-dusk-blue transition-colors" title="${doc.title}">
                 ${doc.title}
               </h3>
               <p class="text-xs text-text-muted line-clamp-2">
@@ -1079,22 +1124,25 @@
               </p>
             </div>
 
-            <div class="pt-3 border-t border-warm-border/60 flex items-center justify-between text-[11px] text-text-muted">
-              <span class="truncate max-w-[140px]">${doc.workspaceName || 'Vault Workspace'}</span>
-              <span>${updatedDate}</span>
+            <div class="pt-3 border-t border-warm-border/60 flex items-center justify-between text-xs text-text-muted">
+              <span class="inline-flex items-center gap-1 truncate max-w-[150px]">
+                <span class="material-symbols-outlined text-[14px] text-fawn">folder</span>
+                <span class="truncate">${workspaceName}</span>
+              </span>
+              <span class="text-[11px]">${updatedDate}</span>
             </div>
 
             <div class="flex items-center gap-2 pt-1">
               <button
                 onclick="openDocumentDetails('${doc.id}')"
-                class="flex-1 py-1.5 px-2.5 rounded-lg bg-space-indigo hover:bg-space-indigo-light text-white text-xs font-bold transition-colors text-center"
+                class="flex-1 py-2 px-3 rounded-lg bg-space-indigo hover:bg-space-indigo-hover text-white text-xs font-semibold transition-colors text-center cursor-pointer shadow-xs"
               >
                 Inspect & Versions
               </button>
               <button
-                onclick="downloadVersion('${doc.id}', ${doc.currentVersionNo || 1})"
-                class="p-1.5 rounded-lg border border-warm-border hover:bg-fawn-subtle text-space-indigo transition-colors"
-                title="Download verified version ${doc.currentVersionNo || 1}"
+                onclick="downloadVersion('${doc.id}', ${versionNo})"
+                class="p-2 rounded-lg border border-warm-border hover:bg-fawn-subtle text-space-indigo hover:border-fawn transition-colors cursor-pointer"
+                title="Download verified version ${versionNo}"
               >
                 <span class="material-symbols-outlined text-[18px]">download</span>
               </button>
@@ -1120,22 +1168,27 @@
           }
 
           const body = await res.json();
-          const doc = body.data;
+          const payload = body.data || {};
+          const doc = payload.document || payload;
+          const versions = payload.versions || doc.versions || [];
+          const signatures = payload.signatures || doc.signatures || [];
+
+          const classification = doc.classification ?? doc.classificationLevel ?? 1;
+          const workspaceName = doc.workspace?.name || doc.workspaceName || 'Workspace';
+          const typeName = doc.type?.name || doc.documentTypeName || 'Document';
 
           document.getElementById('modal-doc-title').textContent = doc.title;
-          document.getElementById('modal-doc-meta').textContent =
-            `${doc.workspaceName || 'Workspace'} • ${doc.documentTypeName || 'Document'}`;
+          document.getElementById('modal-doc-meta').textContent = `${workspaceName} • ${typeName}`;
           document.getElementById('modal-doc-classification').textContent =
-            `Level ${doc.classificationLevel} (${getClassificationName(doc.classificationLevel)})`;
-          document.getElementById('modal-doc-workspace').textContent =
-            doc.workspaceName || 'Workspace';
+            `Level ${classification} (${getClassificationName(classification)})`;
+          document.getElementById('modal-doc-workspace').textContent = workspaceName;
           document.getElementById('modal-doc-desc').textContent =
             doc.description || 'No description provided.';
           document.getElementById('modal-doc-version-count').textContent =
-            `${doc.versions?.length || 1} Version(s)`;
+            `${versions.length} Version(s)`;
 
           // Render versions list
-          renderVersionsList(doc.versions || [], doc.signatures || []);
+          renderVersionsList(versions, signatures);
 
           modal.classList.remove('hidden');
         } catch (e) {
@@ -1153,6 +1206,11 @@
         const permissions = currentSession?.permissions || [];
         const canSign = permissions.includes('SIGN');
 
+        if (!versions || versions.length === 0) {
+          container.innerHTML = `<p class="text-xs text-text-muted italic py-3">No versions available.</p>`;
+          return;
+        }
+
         container.innerHTML = versions
           .map((v) => {
             const vSigs = signatures.filter((s) => s.versionNo === v.versionNo);
@@ -1160,7 +1218,7 @@
             const uploadDate = new Date(v.uploadedAt).toLocaleString();
 
             return `
-            <div class="p-3.5 rounded-xl border border-warm-border bg-warm-bg space-y-2.5">
+            <div class="p-3.5 rounded-xl border border-warm-border bg-fawn-surface space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <div class="flex items-center gap-2">
@@ -1178,7 +1236,7 @@
                     canSign
                       ? `<button
                           onclick="signDocumentVersion('${currentDocId}', ${v.versionNo})"
-                          class="px-2.5 py-1 rounded bg-fawn hover:bg-fawn-hover text-white text-[11px] font-bold shadow-xs transition-colors"
+                          class="px-2.5 py-1 rounded bg-fawn hover:bg-fawn-hover text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
                         >
                           Sign
                         </button>`
@@ -1186,7 +1244,7 @@
                   }
                   <button
                     onclick="downloadVersion('${currentDocId}', ${v.versionNo})"
-                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-space-indigo hover:bg-space-indigo-light text-white text-[11px] font-bold shadow-xs transition-colors"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-space-indigo hover:bg-space-indigo-hover text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
                   >
                     <span class="material-symbols-outlined text-[14px]">download</span>
                     <span>Download</span>
@@ -1198,7 +1256,7 @@
               <div class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-warm-border text-[10px] font-mono text-text-muted">
                 <span class="font-bold text-space-indigo uppercase">SHA-256:</span>
                 <span class="truncate flex-1" title="${v.sha256}">${v.sha256}</span>
-                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800">Tamper-Proof</span>
+                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Tamper-Proof</span>
               </div>
 
               <!-- Signatures Row -->
@@ -1209,9 +1267,9 @@
                       ${vSigs
                         .map(
                           (s) => `
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-dusk-blue-subtle text-dusk-blue border border-dusk-blue/20">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-dusk-blue-light text-dusk-blue border border-dusk-blue/20">
                           <span class="material-symbols-outlined text-[12px]">verified</span>
-                          <span>${s.signerName || 'Signer'} (${new Date(s.signedAt).toLocaleDateString()})</span>
+                          <span>${s.signer?.fullName || s.signerName || 'Signer'} (${new Date(s.signedAt).toLocaleDateString()})</span>
                         </span>
                       `,
                         )
@@ -1398,7 +1456,7 @@
         document.getElementById('dropzone-text').textContent =
           `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
 
-        // Calculate preview SHA-256
+        // Calculate preview SHA-256 via Web Crypto
         try {
           const buffer = await file.arrayBuffer();
           const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
@@ -1410,6 +1468,48 @@
         } catch (e) {
           // ignore client preview failure
         }
+      }
+
+      function setupDropzoneListeners() {
+        const dropzone = document.getElementById('document-upload-dropzone');
+        if (!dropzone) return;
+
+        ['dragenter', 'dragover'].forEach((eventName) => {
+          dropzone.addEventListener(
+            eventName,
+            (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              dropzone.classList.add('border-fawn', 'bg-fawn-subtle');
+            },
+            false,
+          );
+        });
+
+        ['dragleave', 'drop'].forEach((eventName) => {
+          dropzone.addEventListener(
+            eventName,
+            (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              dropzone.classList.remove('border-fawn', 'bg-fawn-subtle');
+            },
+            false,
+          );
+        });
+
+        dropzone.addEventListener(
+          'drop',
+          (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files && files[0]) {
+              document.getElementById('file-upload-input').files = files;
+              handleFileSelected(files[0]);
+            }
+          },
+          false,
+        );
       }
 
       async function handleUploadSubmit(e) {
@@ -1536,16 +1636,16 @@
             .map((log) => {
               const outcomeColor =
                 log.outcome === 'ALLOWED'
-                  ? 'text-emerald-700 bg-emerald-50'
-                  : 'text-red-700 bg-red-50';
+                  ? 'text-emerald-800 bg-emerald-50 border border-emerald-200'
+                  : 'text-red-800 bg-red-50 border border-red-200';
               const time = new Date(log.createdAt).toLocaleString();
               return `
-              <tr class="hover:bg-warm-bg/50">
+              <tr class="hover:bg-fawn-surface/50 transition-colors">
                 <td class="px-4 py-2.5 font-mono font-bold text-space-indigo">#${log.seq}</td>
                 <td class="px-4 py-2.5 text-text-muted whitespace-nowrap">${time}</td>
                 <td class="px-4 py-2.5 font-bold text-space-indigo">${log.action}</td>
                 <td class="px-4 py-2.5">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold ${outcomeColor}">
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${outcomeColor}">
                     ${log.outcome}
                   </span>
                 </td>
@@ -1581,7 +1681,7 @@
             );
             document.getElementById('chain-badge').textContent = 'Chain Verified';
             document.getElementById('chain-badge').className =
-              'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+              'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
           } else {
             DocuVaultToast.error(
               `Chain broken at seq ${body.data?.brokenAtSeq}!`,
@@ -1613,7 +1713,7 @@
 
           results.innerHTML = `
             <div class="grid grid-cols-3 gap-2.5 text-center">
-              <div class="p-3 rounded-xl bg-warm-bg border border-warm-border">
+              <div class="p-3 rounded-xl bg-fawn-surface border border-warm-border">
                 <span class="text-[10px] uppercase font-bold text-text-muted">Total Files</span>
                 <span class="block text-base font-bold text-space-indigo mt-1">${data.totalChecked || 0}</span>
               </div>
@@ -1621,12 +1721,12 @@
                 <span class="text-[10px] uppercase font-bold text-emerald-700">Verified</span>
                 <span class="block text-base font-bold text-emerald-800 mt-1">${(data.totalChecked || 0) - (data.tamperedCount || 0)}</span>
               </div>
-              <div class="p-3 rounded-xl ${data.tamperedCount > 0 ? 'bg-red-50 border-red-200' : 'bg-warm-bg border-warm-border'}">
+              <div class="p-3 rounded-xl ${data.tamperedCount > 0 ? 'bg-red-50 border-red-200' : 'bg-fawn-surface border-warm-border'}">
                 <span class="text-[10px] uppercase font-bold ${data.tamperedCount > 0 ? 'text-red-700' : 'text-text-muted'}">Tampered</span>
                 <span class="block text-base font-bold ${data.tamperedCount > 0 ? 'text-red-800' : 'text-space-indigo'} mt-1">${data.tamperedCount || 0}</span>
               </div>
             </div>
-            <div class="p-3 rounded-xl ${data.allVerified ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-red-100 text-red-900 border border-red-300'} font-bold text-center">
+            <div class="p-3 rounded-xl ${data.allVerified ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'} font-bold text-center">
               ${data.allVerified ? 'All storage files match immutable database SHA-256 ledger.' : 'Tampered files detected in storage! Audit review required.'}
             </div>
           `;

@@ -162,7 +162,8 @@ describe('Step 10: Vault UI, Document Upload Form & Audit Log Viewer (Sakshi)', 
       expect(html).toContain('#1E2952'); // Space Indigo
       expect(html).toContain('#2E5090'); // Dusk Blue
       expect(html).toContain('#FAF8F5'); // Warm BG
-      expect(html).toContain('#E5DFD7'); // Warm Border
+      expect(html).toContain('#E4D9CF'); // Warm Border
+      expect(html).toContain('#E5DFD7'); // Warm Border (alt)
     });
 
     it('embeds client-side handlers for verified download, upload, and tamper detection', async () => {
