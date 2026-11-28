@@ -89,16 +89,13 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
       expect(resHomeHtml.status).toBe(200);
     });
 
-    it('contains required branding, welcome heading, and preparation notice', async () => {
+    it('contains required branding, welcome heading, and brand palette', async () => {
       const res = await request(app).get('/home.html');
       const html = res.text;
 
       // Branding & palette
       expect(html).toContain('DOCUVAULT');
       expect(html).toContain('Welcome to DocuVault');
-      expect(html.replace(/\s+/g, ' ')).toContain(
-        'Your Vault workspace is being prepared. Document management features will be available soon.',
-      );
       expect(html).toContain('#B59778'); // Soft Fawn
       expect(html).toContain('#1E2952'); // Space Indigo
       expect(html).toContain('#2E5090'); // Dusk Blue
@@ -109,14 +106,14 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
       expect(html).toContain('admin-only');
     });
 
-    it('does NOT implement Step 10 Vault UI (preserves boundaries for Sakshi)', async () => {
+    it('implements Step 10 Vault UI (Document Intake, Vault Grid, and Audit Viewer)', async () => {
       const res = await request(app).get('/home.html');
       const html = res.text;
 
-      expect(html).not.toContain('id="document-upload-dropzone"');
-      expect(html).not.toContain('id="vault-document-grid"');
-      expect(html).not.toContain('id="audit-log-viewer"');
-      expect(html).not.toContain('id="file-upload-input"');
+      expect(html).toContain('id="document-upload-dropzone"');
+      expect(html).toContain('id="vault-document-grid"');
+      expect(html).toContain('id="audit-log-viewer"');
+      expect(html).toContain('id="file-upload-input"');
     });
   });
 
