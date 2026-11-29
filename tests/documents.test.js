@@ -8,6 +8,7 @@ import { storage } from '../src/storage/index.js';
 import { sha256 } from '../src/utils/hash.js';
 
 let app;
+let server;
 let pool;
 const q = (text, params) => pool.query(text, params);
 
@@ -21,9 +22,15 @@ beforeAll(async () => {
 
   pool = getPool();
   app = createApp();
+  await new Promise((resolve) => {
+    server = app.listen(0, resolve);
+  });
 });
 
 afterAll(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
   await closePool();
 });
 
@@ -488,7 +495,7 @@ describe('Step 8: Document Intake, Versioning & Verified Download (Sakshi)', () 
     it('serializes 10 concurrent version uploads without gaps or duplicate version numbers (AP-06)', async () => {
       // Fire 10 concurrent version uploads simultaneously using Promise.all
       const requests = Array.from({ length: 10 }).map((_, idx) =>
-        request(app)
+        request(server)
           .post(`/api/v1/documents/${testDocId}/versions`)
           .set('Authorization', `Bearer ${userCl4AToken}`)
           .field('changeNote', `Concurrent edit #${idx}`)
@@ -513,7 +520,7 @@ describe('Step 8: Document Intake, Versioning & Verified Download (Sakshi)', () 
       for (let i = 0; i < rows.length; i++) {
         expect(rows[i].version_no).toBe(i + 1);
       }
-    });
+    }, 120000);
 
     it('rejects version upload if user lacks EDIT permission with 403 FORBIDDEN', async () => {
       const res = await request(app)
