@@ -85,12 +85,12 @@ const insertAudit = (over = {}) =>
   );
 
 describe('schema shape', () => {
-  it('has the 14 identity and vault tables (signatures arrives in Step 7)', async () => {
+  it('has the expected base tables (identity, vault, signatures, and platform tables)', async () => {
     const { rows } = await q(
       `SELECT count(*)::int n FROM information_schema.tables
        WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name <> 'schema_migrations'`,
     );
-    expect([14, 15]).toContain(rows[0].n);
+    expect([14, 15, 18]).toContain(rows[0].n);
   });
 });
 

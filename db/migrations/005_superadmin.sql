@@ -71,3 +71,4 @@ VALUES (
   'SUPER_ADMIN'
 )
 ON CONFLICT (email) DO NOTHING;
+
