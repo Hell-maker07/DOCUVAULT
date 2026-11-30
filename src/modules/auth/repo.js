@@ -7,9 +7,10 @@ import { query } from '../../config/db.js';
 export async function findUserByEmail(email) {
   const { rows } = await query(
     `SELECT u.id, u.email, u.full_name, u.password_hash, u.is_active,
-            u.department_id, u.position_id, d.org_id
+            u.department_id, u.position_id, d.org_id, o.status AS org_status
      FROM users u
      JOIN departments d ON d.id = u.department_id
+     JOIN organizations o ON o.id = d.org_id
      WHERE u.email = $1`,
     [email],
   );

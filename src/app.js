@@ -14,6 +14,7 @@ import signaturesRoutes from './modules/signatures/routes.js';
 import workspacesRoutes from './modules/workspaces/routes.js';
 import documentsRoutes from './modules/documents/routes.js';
 import documentTypesRoutes from './modules/documents/documentTypesRoutes.js';
+import platformRoutes from './modules/platform/routes.js';
 import { notFound, errorHandler } from './middlewares/error.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -50,6 +51,9 @@ export function createApp() {
   app.get('/admin', (_req, res) => res.sendFile(path.join(publicDir, 'dashboard.html')));
   app.get('/home', (_req, res) => res.sendFile(path.join(publicDir, 'home.html')));
   app.get('/vault', (_req, res) => res.sendFile(path.join(publicDir, 'home.html')));
+  app.get('/super-admin', (_req, res) => res.sendFile(path.join(publicDir, 'super-admin.html')));
+  app.get('/superadmin', (_req, res) => res.sendFile(path.join(publicDir, 'super-admin.html')));
+  app.get('/platform', (_req, res) => res.sendFile(path.join(publicDir, 'super-admin.html')));
 
   app.use('/api/v1/health', healthRoutes);
   app.use('/api/v1/orgs', orgsRoutes);
@@ -61,6 +65,7 @@ export function createApp() {
   app.use('/api/v1/workspaces', workspacesRoutes);
   app.use('/api/v1/documents', documentsRoutes);
   app.use('/api/v1/document-types', documentTypesRoutes);
+  app.use('/api/v1/platform', platformRoutes);
   app.use('/api/v1', signaturesRoutes);
 
   app.use(notFound);

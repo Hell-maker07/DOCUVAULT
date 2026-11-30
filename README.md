@@ -273,70 +273,88 @@ Step 10 implements the full document vault client interface, verified file intak
   - "Verify All Files" batch action scanning all stored files across the organization against the ledger (`POST /api/v1/audit/verify-all`).
 - Proven by comprehensive acceptance tests across `tests/vault.ui.test.js` (13 tests) and `tests/vault.nav.test.js` (11 tests).
 
-### Platform Super Admin Dashboard (Step 11 — Planned Phase)
+### Platform Super Admin Dashboard (Step 11 — Delivered)
 
-> **Status:** 📋 Planned (Standalone phase scheduled after Steps 9 and 10)  
-> **Ownership:** Unassigned (Separate from existing responsibilities of Member 1 and Member 2)  
+> **Status:** ✅ Done  
+> **Route:** `/super-admin` (also available via `/platform` and `/superadmin`)  
 > **Documentation:** Master specification documented in [`docs/STEP11-PLAN.md`](docs/STEP11-PLAN.md)  
-> **Implementation Notice:** Planning and architectural specification only. No runtime application code, database migrations, or APIs have been implemented yet.
+> **Default Root Credentials:** `superadmin@docuvault.platform` / `SuperAdminPass123!`
 
-Step 11 defines a dedicated administrative capability for the team managing the overarching DocuVault multi-tenant infrastructure:
+Step 11 delivers a dedicated, standalone **Platform Super Admin Console** for operators governing the overarching DocuVault multi-tenant infrastructure:
 
-- **Clear Role & Access Boundaries:**
-  - **Organisation Admin:** Manages employees, functional departments, positions, clearance assignments, and granular permissions strictly within their own organisation's enclave.
-  - **Platform Super Admin:** Manages the DocuVault platform and maintains high-level operational oversight across all registered tenant organisations and employees.
-- **Strict Isolation Guarantees:**
-  - Organisation administrators cannot access the super-admin interface or platform endpoints.
-  - Platform super administrators use a separate authentication flow and cannot bypass security or privacy controls without explicit authorization and immutable audit logging.
-- **Planned Capabilities:**
-  1. **Platform Overview:** Global tenant counts (active, suspended), system health, and cross-platform metric cards.
-  2. **Organisation Management:** Searchable tenant registry, legal entity detail inspector, and rule-based lifecycle management (activation, suspension, deactivation).
-  3. **Platform Administration:** Platform-level runtime configurations, service health diagnostics, and operational telemetry.
-  4. **Super Admin Access Control:** Dedicated platform roles, permissions, and session handling separate from tenant user authentication.
-  5. **Platform Audit & Security:** Cryptographic traceability for all platform-level actions, tenant status transitions, and administrative interventions.
+- **Strict Boundary Isolation & Separate Site Experience:**
+  - Built as an independent command-center web portal (`public/super-admin.html`) with a dark cyber-infrastructure visual identity (`#070A12`, `#0F172A`, `#1E293B`, `#06B6D4`, `#10B981`) completely separate from the tenant branding.
+  - Dedicated authentication gateway (`POST /api/v1/platform/auth/login`) issuing JWT tokens scoped with `scope: 'PLATFORM'`.
+  - Standard tenant tokens are strictly rejected on platform endpoints with `403 FORBIDDEN`.
+  - Super admin tokens cannot be used to read or modify tenant documents without authorization.
+  - Separate localStorage session (`docuvault_platform_token`) preventing session collisions with tenant accounts.
+- **Tenancy Lifecycle Management & Real-Time Enforcement:**
+  - Searchable, filterable Organisation Registry (`GET /api/v1/platform/organizations`) with live tenant counts, primary admin contacts, and storage metrics.
+  - Granular lifecycle controls: **Suspend**, **Activate**, and **Deactivate** (`PATCH /api/v1/platform/organizations/:id/status`).
+  - **Real-Time Lockout**: Suspending an organization immediately blocks all its users and administrators from logging in (`403 TENANT_SUSPENDED`) and invalidates active sessions on all endpoints. Reactivation immediately restores access.
+- **Global Infrastructure Telemetry & Metrics:**
+  - `GET /api/v1/platform/overview`: real-time aggregate counts of tenancies (active, suspended, deactivated), total platform users, document versions, storage volume (MB), crypto signatures, and server uptime.
+  - `GET /api/v1/platform/config`: inspection of runtime parameters, storage providers, and cryptographic algorithms.
+- **System Advisories & Broadcast Notices:**
+  - Global announcement publishing (`POST /api/v1/platform/broadcast`) with severity levels (`INFO`, `WARNING`, `CRITICAL`) and one-click dismissal.
+  - Public tenant feed (`GET /api/v1/platform/broadcast/active`) for displaying operational alerts in tenant portals.
+- **Immutable Platform Audit Ledger:**
+  - Dedicated security audit stream (`GET /api/v1/platform/audit`) recording every operator action with actor email, action code, target enclave, timestamp, IP address, and JSON diffs.
+- Proven by automated test suite `tests/superadmin.test.js` (18 / 18 tests passing).
 
 ## API
 
 Base path `/api/v1`. All responses use `{ success, message, data }` or
 `{ success: false, error: { code, message, details } }`.
 
-| Endpoint                                 | Method | Access     | Status  | Description                                                  |
-| ---------------------------------------- | ------ | ---------- | ------- | ------------------------------------------------------------ |
-| `/health`                                | GET    | Public     | ✅ Live | Liveness probe; does not touch database                      |
-| `/orgs`                                  | POST   | Public     | ✅ Live | Bootstrap organisation with root admin + JWT (AP-01)         |
-| `/auth/login`                            | POST   | Public     | ✅ Live | Credential verification and JWT token issuance (AP-01)       |
-| `/auth/me`                               | GET    | Signed in  | ✅ Live | Current user, clearance, position & permissions (AP-01)      |
-| `/departments`                           | GET    | Signed in  | ✅ Live | Lists departments for organisation                           |
-| `/departments`                           | POST   | MANAGE_ORG | ✅ Live | Creates departmental unit with unique code                   |
-| `/departments/:id`                       | DELETE | MANAGE_ORG | ✅ Live | Deletes empty department (protected against active members)  |
-| `/positions`                             | GET    | Signed in  | ✅ Live | Lists positions with clearance levels and scopes             |
-| `/positions`                             | POST   | MANAGE_ORG | ✅ Live | Creates position with clearance and permission templates     |
-| `/positions/:id`                         | DELETE | MANAGE_ORG | ✅ Live | Deletes position without assigned members                    |
-| `/users`                                 | GET    | Signed in  | ✅ Live | Lists organisation employees with clearance and positions    |
-| `/users`                                 | POST   | MANAGE_ORG | ✅ Live | Creates new employee with hashed password and permissions    |
-| `/users/:id`                             | PUT    | MANAGE_ORG | ✅ Live | Updates employee attributes and granular permissions         |
-| `/users/:id`                             | DELETE | MANAGE_ORG | ✅ Live | Deactivates employee and revokes active access               |
-| `/workspaces`                            | POST   | UPLOAD     | ✅ Live | Creates a workspace in a department (AP-04)                  |
-| `/workspaces`                            | GET    | Signed in  | ✅ Live | Lists reachable workspaces within caller scope (AP-04)       |
-| `/workspaces/:id`                        | GET    | Signed in  | ✅ Live | Workspace details and member list (AP-04)                    |
-| `/workspaces/:id/status`                 | PATCH  | Admin      | ✅ Live | Updates workspace status (OPEN, CLOSED, ARCHIVED) (BR-14)    |
-| `/workspaces/:id/members`                | POST   | Admin      | ✅ Live | Assigns user as member to workspace (AP-04)                  |
-| `/workspaces/:id/documents`              | POST   | UPLOAD     | ✅ Live | Uploads initial document v1 with SHA-256 fingerprint (AP-05) |
-| `/documents`                             | GET    | VIEW       | ✅ Live | Access-filtered full-text search and listing (AP-09)         |
-| `/documents/:id`                         | GET    | VIEW       | ✅ Live | Document metadata, versions, and digital signatures (AP-09)  |
-| `/documents/:id/versions`                | POST   | EDIT       | ✅ Live | Concurrency-safe new version upload (AP-06)                  |
-| `/documents/:id/versions/:no/download`   | GET    | VIEW       | ✅ Live | Integrity-checked streaming download (AP-07)                 |
-| `/documents/:id/verify`                  | POST   | VIEW       | ✅ Live | Re-hashes all versions of document (AP-07)                   |
-| `/documents/:id/versions/:no/sign`       | POST   | SIGN       | ✅ Live | Signs document version with Ed25519 signature (AP-10)        |
-| `/documents/:id/versions/:no/signatures` | GET    | VIEW       | ✅ Live | Verifies each signature on document version (AP-10)          |
-| `/document-types`                        | GET    | Signed in  | ✅ Live | Lists document types for organisation                        |
-| `/document-types`                        | POST   | MANAGE_ORG | ✅ Live | Creates document type for organisation                       |
-| `/audit`                                 | GET    | AUDIT      | ✅ Live | Filtered & paginated audit log entries (AP-08)               |
-| `/audit/verify-chain`                    | GET    | AUDIT      | ✅ Live | Cryptographic chain recomputation & break detection          |
-| `/audit/:seq`                            | GET    | AUDIT      | ✅ Live | Individual audit entry by sequence number                    |
-| `/audit/verify-all`                      | POST   | AUDIT      | ✅ Live | Re-hashes every file in organisation (AP-07)                 |
-| `/signatures/stats/unsigned-latest`      | GET    | Signed in  | ✅ Live | Latest document versions without signatures (DE-05 Q06)      |
-| `/signatures/:id/verify`                 | GET    | Signed in  | ✅ Live | Cryptographic verification of single signature by ID         |
+| Endpoint                                 | Method   | Access      | Status  | Description                                                  |
+| ---------------------------------------- | -------- | ----------- | ------- | ------------------------------------------------------------ |
+| `/health`                                | GET      | Public      | ✅ Live | Liveness probe; does not touch database                      |
+| `/orgs`                                  | POST     | Public      | ✅ Live | Bootstrap organisation with root admin + JWT (AP-01)         |
+| `/auth/login`                            | POST     | Public      | ✅ Live | Credential verification and JWT token issuance (AP-01)       |
+| `/auth/me`                               | GET      | Signed in   | ✅ Live | Current user, clearance, position & permissions (AP-01)      |
+| `/departments`                           | GET      | Signed in   | ✅ Live | Lists departments for organisation                           |
+| `/departments`                           | POST     | MANAGE_ORG  | ✅ Live | Creates departmental unit with unique code                   |
+| `/departments/:id`                       | DELETE   | MANAGE_ORG  | ✅ Live | Deletes empty department (protected against active members)  |
+| `/positions`                             | GET      | Signed in   | ✅ Live | Lists positions with clearance levels and scopes             |
+| `/positions`                             | POST     | MANAGE_ORG  | ✅ Live | Creates position with clearance and permission templates     |
+| `/positions/:id`                         | DELETE   | MANAGE_ORG  | ✅ Live | Deletes position without assigned members                    |
+| `/users`                                 | GET      | Signed in   | ✅ Live | Lists organisation employees with clearance and positions    |
+| `/users`                                 | POST     | MANAGE_ORG  | ✅ Live | Creates new employee with hashed password and permissions    |
+| `/users/:id`                             | PUT      | MANAGE_ORG  | ✅ Live | Updates employee attributes and granular permissions         |
+| `/users/:id`                             | DELETE   | MANAGE_ORG  | ✅ Live | Deactivates employee and revokes active access               |
+| `/workspaces`                            | POST     | UPLOAD      | ✅ Live | Creates a workspace in a department (AP-04)                  |
+| `/workspaces`                            | GET      | Signed in   | ✅ Live | Lists reachable workspaces within caller scope (AP-04)       |
+| `/workspaces/:id`                        | GET      | Signed in   | ✅ Live | Workspace details and member list (AP-04)                    |
+| `/workspaces/:id/status`                 | PATCH    | Admin       | ✅ Live | Updates workspace status (OPEN, CLOSED, ARCHIVED) (BR-14)    |
+| `/workspaces/:id/members`                | POST     | Admin       | ✅ Live | Assigns user as member to workspace (AP-04)                  |
+| `/workspaces/:id/documents`              | POST     | UPLOAD      | ✅ Live | Uploads initial document v1 with SHA-256 fingerprint (AP-05) |
+| `/documents`                             | GET      | VIEW        | ✅ Live | Access-filtered full-text search and listing (AP-09)         |
+| `/documents/:id`                         | GET      | VIEW        | ✅ Live | Document metadata, versions, and digital signatures (AP-09)  |
+| `/documents/:id/versions`                | POST     | EDIT        | ✅ Live | Concurrency-safe new version upload (AP-06)                  |
+| `/documents/:id/versions/:no/download`   | GET      | VIEW        | ✅ Live | Integrity-checked streaming download (AP-07)                 |
+| `/documents/:id/verify`                  | POST     | VIEW        | ✅ Live | Re-hashes all versions of document (AP-07)                   |
+| `/documents/:id/versions/:no/sign`       | POST     | SIGN        | ✅ Live | Signs document version with Ed25519 signature (AP-10)        |
+| `/documents/:id/versions/:no/signatures` | GET      | VIEW        | ✅ Live | Verifies each signature on document version (AP-10)          |
+| `/document-types`                        | GET      | Signed in   | ✅ Live | Lists document types for organisation                        |
+| `/document-types`                        | POST     | MANAGE_ORG  | ✅ Live | Creates document type for organisation                       |
+| `/audit`                                 | GET      | AUDIT       | ✅ Live | Filtered & paginated audit log entries (AP-08)               |
+| `/audit/verify-chain`                    | GET      | AUDIT       | ✅ Live | Cryptographic chain recomputation & break detection          |
+| `/audit/:seq`                            | GET      | AUDIT       | ✅ Live | Individual audit entry by sequence number                    |
+| `/audit/verify-all`                      | POST     | AUDIT       | ✅ Live | Re-hashes every file in organisation (AP-07)                 |
+| `/signatures/stats/unsigned-latest`      | GET      | Signed in   | ✅ Live | Latest document versions without signatures (DE-05 Q06)      |
+| `/signatures/:id/verify`                 | GET      | Signed in   | ✅ Live | Cryptographic verification of single signature by ID         |
+| `/platform/auth/login`                   | POST     | Public      | ✅ Live | Platform super-admin authentication & JWT issuance (Step 11) |
+| `/platform/auth/me`                      | GET      | SUPER_ADMIN | ✅ Live | Authenticated platform super-admin identity                  |
+| `/platform/overview`                     | GET      | SUPER_ADMIN | ✅ Live | Global multi-tenant infrastructure telemetry & metrics       |
+| `/platform/organizations`                | GET      | SUPER_ADMIN | ✅ Live | Paginated organisation registry with user/doc counts         |
+| `/platform/organizations/:id`            | GET      | SUPER_ADMIN | ✅ Live | Detailed tenant enclave inspector (depts, positions, sizes)  |
+| `/platform/organizations/:id/status`     | PATCH    | SUPER_ADMIN | ✅ Live | Tenancy lifecycle control: SUSPEND, ACTIVATE, DEACTIVATE     |
+| `/platform/organizations/:id`            | PATCH    | SUPER_ADMIN | ✅ Live | Update tenant organisation metadata (name, orgType)          |
+| `/platform/audit`                        | GET      | SUPER_ADMIN | ✅ Live | Immutable platform security audit ledger                     |
+| `/platform/broadcast`                    | GET/POST | SUPER_ADMIN | ✅ Live | System advisories & global operational announcements         |
+| `/platform/broadcast/active`             | GET      | Public      | ✅ Live | Active system advisories feed for tenant portal alerts       |
+| `/platform/config`                       | GET      | SUPER_ADMIN | ✅ Live | Runtime platform configuration, storage and crypto settings  |
 
 ## Security principles
 

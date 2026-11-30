@@ -36,6 +36,15 @@ export async function login({ email, password }, ip = null) {
     throw new AppError('Invalid email or password', 401, 'UNAUTHENTICATED');
   }
 
+  // Organisation lifecycle check (enforced by Platform Super Admin)
+  if (user.org_status === 'SUSPENDED' || user.org_status === 'DEACTIVATED') {
+    throw new AppError(
+      `Access denied: your organisation has been ${user.org_status.toLowerCase()}`,
+      403,
+      `TENANT_${user.org_status}`,
+    );
+  }
+
   // Check password hash
   const isValid = await bcrypt.compare(password, user.password_hash);
   if (!isValid) {

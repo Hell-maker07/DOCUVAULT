@@ -33,9 +33,10 @@ export async function authenticate(req, _res, next) {
 
     const { rows } = await query(
       `SELECT u.id, u.email, u.full_name, u.is_active, u.department_id, u.position_id,
-              d.org_id, p.clearance_level, p.dept_scope
+              d.org_id, p.clearance_level, p.dept_scope, o.status as org_status
        FROM users u
        JOIN departments d ON d.id = u.department_id
+       JOIN organizations o ON o.id = d.org_id
        JOIN positions p ON p.id = u.position_id
        WHERE u.id = $1`,
       [userId],
@@ -46,6 +47,13 @@ export async function authenticate(req, _res, next) {
     }
 
     const u = rows[0];
+    if (u.org_status === 'SUSPENDED' || u.org_status === 'DEACTIVATED') {
+      throw new AppError(
+        `Access denied: your organisation has been ${u.org_status.toLowerCase()}`,
+        403,
+        `TENANT_${u.org_status}`,
+      );
+    }
     req.user = {
       id: u.id,
       email: u.email,

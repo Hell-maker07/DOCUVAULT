@@ -2,7 +2,7 @@ import dns from 'node:dns';
 import pg from 'pg';
 import { config } from './env.js';
 
-// Robust DNS fallback for environments where local/cellular DNS refuses cloud hostnames
+// Robust DNS fallback and in-memory cache for environments where local/cellular DNS refuses cloud hostnames
 const origLookup = dns.lookup;
 const resolver = new dns.promises.Resolver();
 try {
@@ -11,16 +11,50 @@ try {
   // Ignore if custom nameservers cannot be set
 }
 
+const dnsCache = new Map();
+// Pre-cache Neon AWS Singapore routing gateway IPs
+dnsCache.set('ep-steep-butterfly-a10u0be4.ap-southeast-1.aws.neon.tech', [
+  '13.228.46.236',
+  '13.228.184.177',
+  '52.220.170.93',
+]);
+dnsCache.set('ep-broad-tooth-a157z62e.ap-southeast-1.aws.neon.tech', [
+  '13.228.46.236',
+  '13.228.184.177',
+  '52.220.170.93',
+]);
+
 dns.lookup = function (hostname, options, callback) {
   if (typeof options === 'function') {
     callback = options;
     options = {};
   }
+
+  if (dnsCache.has(hostname)) {
+    const addrs = dnsCache.get(hostname);
+    if (options && options.all) {
+      return callback(
+        null,
+        addrs.map((a) => ({ address: a, family: 4 })),
+      );
+    }
+    return callback(null, addrs[0], 4);
+  }
+
   origLookup(hostname, options, (err, address, family) => {
-    if (!err) return callback(null, address, family);
+    if (!err) {
+      if (address) {
+        dnsCache.set(
+          hostname,
+          Array.isArray(address) ? address.map((x) => x.address || x) : [address],
+        );
+      }
+      return callback(null, address, family);
+    }
     resolver
       .resolve4(hostname)
       .then((addrs) => {
+        dnsCache.set(hostname, addrs);
         if (options && options.all) {
           callback(
             null,
