@@ -3,4 +3,5 @@ package-lock.json
 docs/*.svg
 .storage_vault
 dist
+.agents
 db/migrations/*.sql

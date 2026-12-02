@@ -26,13 +26,17 @@ services:
       - key: CORS_ORIGIN
         sync: false
       - key: STORAGE_DRIVER
-        value: supabase
-      - key: STORAGE_URL
-        sync: false
-      - key: STORAGE_KEY
-        sync: false
+        value: s3
       - key: STORAGE_BUCKET
         value: docuvault
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

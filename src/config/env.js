@@ -10,7 +10,7 @@ const schema = z.object({
   KEY_ENC_SECRET: z.string().min(16).default('docuvault-dev-key-enc-secret-min-32-bytes'),
 
   // Step 4: Storage and Uploads
-  STORAGE_DRIVER: z.enum(['local', 'swift', 'supabase']).default('local'),
+  STORAGE_DRIVER: z.enum(['local', 'swift', 'supabase', 's3']).default('local'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
   STORAGE_LOCAL_DIR: z.string().default('.storage_vault'),
 
@@ -41,6 +41,12 @@ const schema = z.object({
   STORAGE_URL: z.string().optional(),
   STORAGE_KEY: z.string().optional(),
   STORAGE_BUCKET: z.string().default('docuvault'),
+
+  // S3-compatible / Neon Object Storage settings
+  AWS_ACCESS_KEY_ID: z.string().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  AWS_ENDPOINT_URL_S3: z.string().optional(),
+  AWS_REGION: z.string().default('us-east-1'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -71,7 +77,7 @@ if (env.NODE_ENV === 'production') {
   }
   if (env.STORAGE_DRIVER === 'local') {
     throw new Error(
-      'STORAGE_DRIVER=local is not permitted in production; configure swift or supabase',
+      'STORAGE_DRIVER=local is not permitted in production; configure swift, supabase, or s3',
     );
   }
   if (env.STORAGE_DRIVER === 'swift') {
@@ -85,6 +91,12 @@ if (env.NODE_ENV === 'production') {
   } else if (env.STORAGE_DRIVER === 'supabase') {
     if (!env.STORAGE_URL || !env.STORAGE_KEY) {
       throw new Error('Supabase storage requires STORAGE_URL and STORAGE_KEY in production');
+    }
+  } else if (env.STORAGE_DRIVER === 's3') {
+    if (!env.AWS_ACCESS_KEY_ID || !env.AWS_SECRET_ACCESS_KEY || !env.AWS_ENDPOINT_URL_S3) {
+      throw new Error(
+        'S3 / Neon Object Storage requires AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_ENDPOINT_URL_S3 in production',
+      );
     }
   }
   if (!env.SUPER_ADMIN_PATH) {

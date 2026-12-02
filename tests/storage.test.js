@@ -4,6 +4,7 @@ import { jest } from '@jest/globals';
 import {
   LocalStorageAdapter,
   SwiftStorageAdapter,
+  S3StorageAdapter,
   createStorageAdapter,
 } from '../src/storage/index.js';
 import AppError from '../src/utils/AppError.js';
@@ -215,6 +216,78 @@ describe('Step 4: Storage Adapters and OpenStack Swift Integration (Sakshi)', ()
     it('creates SwiftStorageAdapter when driver is "swift"', () => {
       const adapter = createStorageAdapter('swift');
       expect(adapter).toBeInstanceOf(SwiftStorageAdapter);
+    });
+
+    it('creates S3StorageAdapter when driver is "s3"', () => {
+      const adapter = createStorageAdapter('s3');
+      expect(adapter).toBeInstanceOf(S3StorageAdapter);
+    });
+  });
+
+  describe('S3StorageAdapter (Neon Object Storage / S3)', () => {
+    it('uploads, downloads, checks existence, and deletes objects cleanly', async () => {
+      const store = new Map();
+      const mockClient = {
+        send: jest.fn(async (cmd) => {
+          const name = cmd.constructor.name;
+          const { Key, Body, ContentType } = cmd.input;
+          if (name === 'PutObjectCommand') {
+            store.set(Key, { body: Buffer.from(Body), contentType: ContentType });
+            return {};
+          }
+          if (name === 'HeadObjectCommand') {
+            if (!store.has(Key)) {
+              const e = new Error('NotFound');
+              e.name = 'NotFound';
+              e.$metadata = { httpStatusCode: 404 };
+              throw e;
+            }
+            return {};
+          }
+          if (name === 'GetObjectCommand') {
+            if (!store.has(Key)) {
+              const e = new Error('NoSuchKey');
+              e.name = 'NoSuchKey';
+              e.$metadata = { httpStatusCode: 404 };
+              throw e;
+            }
+            const item = store.get(Key);
+            return {
+              ContentType: item.contentType,
+              Body: { transformToByteArray: async () => new Uint8Array(item.body) },
+            };
+          }
+          if (name === 'DeleteObjectCommand') {
+            store.delete(Key);
+            return {};
+          }
+          return {};
+        }),
+      };
+
+      const s3 = new S3StorageAdapter({
+        bucket: 'docuvault',
+        endpoint: 'https://storage.ap-southeast-1.aws.neon.tech',
+        region: 'ap-southeast-1',
+        accessKeyId: 'test-key',
+        secretAccessKey: 'test-secret',
+        client: mockClient,
+      });
+
+      const payload = Buffer.from('Neon object storage payload');
+      const key = 'orgs/org-1/docs/doc-1/v1_doc.pdf';
+
+      const putRes = await s3.put(key, payload, 'application/pdf');
+      expect(putRes.size).toBe(payload.length);
+      expect(await s3.exists(key)).toBe(true);
+
+      const getRes = await s3.get(key);
+      expect(getRes.buffer).toEqual(payload);
+      expect(getRes.mimeType).toBe('application/pdf');
+
+      expect(await s3.delete(key)).toBe(true);
+      expect(await s3.exists(key)).toBe(false);
+      await expect(s3.get(key)).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
     });
   });
 });
