@@ -78,6 +78,8 @@ export function getPool() {
       connectionString: config.databaseUrl,
       max: 10,
       idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+      statement_timeout: 30_000,
     });
     pool.on('error', (err) => {
       // Prevent unhandled error events on idle clients when remote DB terminates them

@@ -22,6 +22,10 @@ export async function updateUserHandler(req, res) {
 }
 
 export async function deleteUserHandler(req, res) {
+  if (String(req.query.permanent || '').toLowerCase() === 'true') {
+    const result = await service.deleteOrgUser(req.user, req.params.id, req.ip);
+    return ok(res, result, 'User deleted successfully');
+  }
   const result = await service.deactivateOrgUser(req.user, req.params.id, req.ip);
   return ok(res, result, 'User deactivated successfully');
 }

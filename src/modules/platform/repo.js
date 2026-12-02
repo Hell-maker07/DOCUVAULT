@@ -10,30 +10,108 @@ export async function findPlatformAdminByEmail(email) {
   return rows[0] || null;
 }
 
+export async function findPlatformAdminById(id) {
+  const { rows } = await query(
+    `SELECT id, email, full_name, password_hash, role, is_active, last_login_at, created_at
+     FROM platform_admins
+     WHERE id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+export async function listPlatformAdmins() {
+  const { rows } = await query(
+    `SELECT id, email, full_name AS "fullName", role, is_active AS "isActive",
+            last_login_at AS "lastLoginAt", created_at AS "createdAt"
+     FROM platform_admins
+     ORDER BY created_at ASC`,
+  );
+  return rows;
+}
+
+export async function createPlatformAdmin({ email, fullName, passwordHash, role }) {
+  const { rows } = await query(
+    `INSERT INTO platform_admins (email, full_name, password_hash, role, is_active)
+     VALUES ($1, $2, $3, $4, true)
+     RETURNING id, email, full_name AS "fullName", role, is_active AS "isActive", created_at AS "createdAt"`,
+    [email.toLowerCase(), fullName, passwordHash, role],
+  );
+  return rows[0];
+}
+
+export async function updatePlatformAdminPassword(id, passwordHash) {
+  await query(`UPDATE platform_admins SET password_hash = $2, updated_at = now() WHERE id = $1`, [
+    id,
+    passwordHash,
+  ]);
+}
+
+export async function updatePlatformAdminStatusOrRole(id, { isActive, role }) {
+  const sets = [];
+  const params = [];
+  let idx = 1;
+  if (isActive !== undefined) {
+    sets.push(`is_active = $${idx++}`);
+    params.push(Boolean(isActive));
+  }
+  if (role !== undefined) {
+    sets.push(`role = $${idx++}`);
+    params.push(role);
+  }
+  if (sets.length === 0) return findPlatformAdminById(id);
+  sets.push('updated_at = now()');
+  params.push(id);
+  const { rows } = await query(
+    `UPDATE platform_admins
+     SET ${sets.join(', ')}
+     WHERE id = $${idx}
+     RETURNING id, email, full_name AS "fullName", role, is_active AS "isActive", last_login_at AS "lastLoginAt", created_at AS "createdAt"`,
+    params,
+  );
+  return rows[0] || null;
+}
+
+export async function countActiveSuperAdmins(excludeId) {
+  const { rows } = await query(
+    `SELECT count(*)::int AS cnt
+     FROM platform_admins
+     WHERE role = 'SUPER_ADMIN' AND is_active = true AND id <> $1`,
+    [excludeId],
+  );
+  return rows[0]?.cnt || 0;
+}
+
 export async function updatePlatformAdminLastLogin(id) {
   await query(`UPDATE platform_admins SET last_login_at = now() WHERE id = $1`, [id]);
 }
 
 export async function getPlatformOverviewMetrics() {
-  const [orgsRes, usersRes, docsRes, versionsRes, sigsRes, auditRes] = await Promise.all([
-    query(`SELECT
-             count(*)::int as total,
-             count(*) FILTER (WHERE status = 'ACTIVE')::int as active,
-             count(*) FILTER (WHERE status = 'SUSPENDED')::int as suspended,
-             count(*) FILTER (WHERE status = 'DEACTIVATED')::int as deactivated
-           FROM organizations`),
-    query(`SELECT
-             count(*)::int as total,
-             count(*) FILTER (WHERE is_active = true)::int as active
-           FROM users`),
-    query(`SELECT count(*)::int as total FROM documents`),
-    query(`SELECT
-             count(*)::int as total_versions,
-             COALESCE(sum(size_bytes), 0)::bigint as total_bytes
-           FROM document_versions`),
-    query(`SELECT count(*)::int as total FROM signatures`),
-    query(`SELECT count(*)::int as total FROM audit_logs`),
-  ]);
+  const pingStart = Date.now();
+  const [orgsRes, usersRes, docsRes, versionsRes, sigsRes, auditRes, dbInfoRes] = await Promise.all(
+    [
+      query(`SELECT
+               count(*)::int as total,
+               count(*) FILTER (WHERE status = 'ACTIVE')::int as active,
+               count(*) FILTER (WHERE status = 'SUSPENDED')::int as suspended,
+               count(*) FILTER (WHERE status = 'DEACTIVATED')::int as deactivated
+             FROM organizations`),
+      query(`SELECT
+               count(*)::int as total,
+               count(*) FILTER (WHERE is_active = true)::int as active
+             FROM users
+             WHERE deleted_at IS NULL`),
+      query(`SELECT count(*)::int as total FROM documents`),
+      query(`SELECT
+               count(*)::int as total_versions,
+               COALESCE(sum(size_bytes), 0)::bigint as total_bytes
+             FROM document_versions`),
+      query(`SELECT count(*)::int as total FROM signatures`),
+      query(`SELECT count(*)::int as total FROM audit_logs`),
+      query(`SELECT current_setting('server_version') AS version`),
+    ],
+  );
+  const latencyMs = Date.now() - pingStart;
 
   return {
     tenancy: orgsRes.rows[0],
@@ -45,6 +123,11 @@ export async function getPlatformOverviewMetrics() {
     },
     signatures: sigsRes.rows[0].total,
     auditEvents: auditRes.rows[0].total,
+    database: {
+      connected: true,
+      postgresVersion: dbInfoRes.rows[0]?.version || 'unknown',
+      latencyMs,
+    },
   };
 }
 
@@ -85,7 +168,7 @@ export async function listOrganizations({ search, status, page = 1, pageSize = 2
     LEFT JOIN (
       SELECT d.org_id, count(u.id) as user_count
       FROM departments d
-      JOIN users u ON u.department_id = d.id
+      JOIN users u ON u.department_id = d.id AND u.deleted_at IS NULL
       GROUP BY d.org_id
     ) u_stats ON u_stats.org_id = o.id
     LEFT JOIN (
@@ -102,7 +185,7 @@ export async function listOrganizations({ search, status, page = 1, pageSize = 2
       JOIN positions p ON p.id = u.position_id
       JOIN position_permissions pp ON pp.position_id = p.id
       JOIN permissions perm ON perm.id = pp.permission_id
-      WHERE d.org_id = o.id AND perm.code = 'MANAGE_ORG'
+      WHERE d.org_id = o.id AND perm.code = 'MANAGE_ORG' AND u.deleted_at IS NULL
       ORDER BY u.created_at ASC
       LIMIT 1
     ) admin_u ON true
@@ -137,7 +220,7 @@ export async function getOrganizationDetails(id) {
     query(
       `SELECT d.id, d.code, d.name, count(u.id)::int as "userCount"
        FROM departments d
-       LEFT JOIN users u ON u.department_id = d.id
+       LEFT JOIN users u ON u.department_id = d.id AND u.deleted_at IS NULL
        WHERE d.org_id = $1
        GROUP BY d.id
        ORDER BY d.code ASC`,
@@ -154,7 +237,7 @@ export async function getOrganizationDetails(id) {
       `SELECT count(*)::int as total, count(*) FILTER (WHERE is_active = true)::int as active
        FROM users u
        JOIN departments d ON d.id = u.department_id
-       WHERE d.org_id = $1`,
+       WHERE d.org_id = $1 AND u.deleted_at IS NULL`,
       [id],
     ),
     query(
@@ -249,7 +332,12 @@ export async function insertPlatformAuditLog({
   return rows[0];
 }
 
-export async function listPlatformAuditLogs({ page = 1, pageSize = 50, action = null }) {
+export async function listPlatformAuditLogs({
+  page = 1,
+  pageSize = 50,
+  action = null,
+  search = null,
+}) {
   const offset = (page - 1) * pageSize;
   const whereClauses = [];
   const params = [];
@@ -258,6 +346,14 @@ export async function listPlatformAuditLogs({ page = 1, pageSize = 50, action = 
   if (action) {
     whereClauses.push(`action = $${idx++}`);
     params.push(action);
+  }
+
+  if (search) {
+    whereClauses.push(
+      `(admin_email ILIKE $${idx} OR action ILIKE $${idx} OR COALESCE(target_id, '') ILIKE $${idx} OR details::text ILIKE $${idx})`,
+    );
+    params.push(`%${search}%`);
+    idx += 1;
   }
 
   const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';

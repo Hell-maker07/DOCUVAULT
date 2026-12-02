@@ -5,7 +5,9 @@ import { closePool } from '../src/config/db.js';
 describe('Step 9: Temporary Home Page & Vault Navigation', () => {
   let app;
   let adminToken;
+  let adminCookie;
   let employeeToken;
+  let employeeCookie;
   let orgDept;
   let orgPos;
 
@@ -29,6 +31,7 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
     });
     expect(resOrg.status).toBe(201);
     adminToken = resOrg.body.data.accessToken;
+    adminCookie = resOrg.headers['set-cookie'];
 
     // Get Department & Position
     const deptsRes = await request(app)
@@ -69,6 +72,7 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
     });
     expect(loginRes.status).toBe(200);
     employeeToken = loginRes.body.data.accessToken;
+    employeeCookie = loginRes.headers['set-cookie'];
   });
 
   afterAll(async () => {
@@ -76,21 +80,37 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
   });
 
   describe('Static Page Routing & Temporary Home Page Structure', () => {
-    it('GET /home and /vault serve home.html with status 200', async () => {
-      const resHome = await request(app).get('/home');
+    it('redirects unauthenticated requests on /home, /vault, /home.html to /login', async () => {
+      for (const p of ['/home', '/vault', '/home.html']) {
+        const res = await request(app).get(p);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toMatch(/^\/login\?redirect=/);
+      }
+    });
+
+    it('GET /home and /vault serve home.html with status 200 for signed-in users', async () => {
+      const resHome = await request(app).get('/home').set('Cookie', employeeCookie);
       expect(resHome.status).toBe(200);
       expect(resHome.headers['content-type']).toMatch(/text\/html/);
 
-      const resVault = await request(app).get('/vault');
+      const resVault = await request(app).get('/vault').set('Cookie', employeeCookie);
       expect(resVault.status).toBe(200);
       expect(resVault.headers['content-type']).toMatch(/text\/html/);
 
-      const resHomeHtml = await request(app).get('/home.html');
+      const resHomeHtml = await request(app).get('/home.html').set('Cookie', employeeCookie);
       expect(resHomeHtml.status).toBe(200);
     });
 
+    it('denies normal employee access to /dashboard, /dashboard.html, and /admin server-side', async () => {
+      for (const p of ['/dashboard', '/dashboard.html', '/admin']) {
+        const res = await request(app).get(p).set('Cookie', employeeCookie);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe('/home?denied=dashboard');
+      }
+    });
+
     it('contains required branding, welcome heading, and brand palette', async () => {
-      const res = await request(app).get('/home.html');
+      const res = await request(app).get('/home.html').set('Cookie', adminCookie);
       const html = res.text;
 
       // Branding & palette
@@ -107,7 +127,7 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
     });
 
     it('implements Step 10 Vault UI (Document Intake, Vault Grid, and Audit Viewer)', async () => {
-      const res = await request(app).get('/home.html');
+      const res = await request(app).get('/home.html').set('Cookie', adminCookie);
       const html = res.text;
 
       expect(html).toContain('id="document-upload-dropzone"');
@@ -176,7 +196,7 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
 
   describe('Flow 6: "Take Me to Vault" Navigation in Organisation Dashboard', () => {
     it('Organisation Admin Dashboard contains the "Take Me to Vault" navigation option', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       expect(res.status).toBe(200);
       const html = res.text;
 
@@ -226,12 +246,20 @@ describe('Step 9: Temporary Home Page & Vault Navigation', () => {
   });
 
   describe('Flow 9: Logout Functionality', () => {
-    it('home.html contains clean logout handler that purges session storage', async () => {
-      const res = await request(app).get('/home.html');
+    it('home.html contains clean logout handler that purges session storage and clears cookie', async () => {
+      const res = await request(app).get('/home.html').set('Cookie', adminCookie);
       expect(res.status).toBe(200);
       expect(res.text).toContain('handleLogout');
       expect(res.text).toContain("localStorage.removeItem('dv_token')");
       expect(res.text).toContain("window.location.href = '/login.html'");
+
+      const logoutRes = await request(app)
+        .post('/api/v1/auth/logout')
+        .set('Authorization', `Bearer ${employeeToken}`);
+      expect(logoutRes.status).toBe(200);
+      const homeAfterLogout = await request(app).get('/home').set('Cookie', employeeCookie);
+      expect(homeAfterLogout.status).toBe(302);
+      expect(homeAfterLogout.headers.location).toMatch(/^\/login\?redirect=/);
     });
   });
 });

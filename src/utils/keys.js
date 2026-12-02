@@ -45,14 +45,23 @@ export const wrap = (text, secret = config.KEY_ENC_SECRET) => {
 };
 
 /**
- * Decrypts AES-256-GCM wrapped text using KEY_ENC_SECRET.
+ * Decrypts AES-256-GCM wrapped text using KEY_ENC_SECRET (supports both v1 salted and legacy formats).
  * @param {string} s
  * @param {string} [secret]
  * @returns {string} Original plaintext
  */
 export const unwrap = (s, secret = config.KEY_ENC_SECRET) => {
+  const parts = String(s).split('.');
+  if (parts[0] === 'v1' && parts.length === 5) {
+    const [, saltB64, ivB64, tagB64, encB64] = parts;
+    const salt = Buffer.from(saltB64, 'base64');
+    const kek = crypto.scryptSync(secret, salt, 32);
+    const d = crypto.createDecipheriv('aes-256-gcm', kek, Buffer.from(ivB64, 'base64'));
+    d.setAuthTag(Buffer.from(tagB64, 'base64'));
+    return Buffer.concat([d.update(Buffer.from(encB64, 'base64')), d.final()]).toString('utf8');
+  }
   const kek = crypto.scryptSync(secret, 'docuvault', 32);
-  const [iv, tag, enc] = s.split('.').map((p) => Buffer.from(p, 'base64'));
+  const [iv, tag, enc] = parts.map((p) => Buffer.from(p, 'base64'));
   const d = crypto.createDecipheriv('aes-256-gcm', kek, iv);
   d.setAuthTag(tag);
   return Buffer.concat([d.update(enc), d.final()]).toString('utf8');

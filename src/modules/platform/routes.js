@@ -8,10 +8,14 @@ import {
   updateOrgStatusSchema,
   updateOrgMetadataSchema,
   createBroadcastSchema,
+  changePlatformPasswordSchema,
+  createOperatorSchema,
+  updateOperatorSchema,
 } from './schema.js';
 import {
   loginHandler,
   meHandler,
+  changePasswordHandler,
   overviewHandler,
   listOrgsHandler,
   getOrgHandler,
@@ -22,6 +26,9 @@ import {
   getBroadcastsHandler,
   dismissBroadcastHandler,
   getConfigHandler,
+  listOperatorsHandler,
+  createOperatorHandler,
+  updateOperatorHandler,
 } from './controller.js';
 
 const router = Router();
@@ -41,8 +48,28 @@ router.get('/broadcast/active', asyncHandler(getBroadcastsHandler));
 router.use(authenticatePlatformAdmin);
 
 router.get('/auth/me', asyncHandler(meHandler));
+router.post(
+  '/auth/change-password',
+  validate(changePlatformPasswordSchema),
+  asyncHandler(changePasswordHandler),
+);
 router.get('/overview', asyncHandler(overviewHandler));
 router.get('/config', asyncHandler(getConfigHandler));
+
+// Operator Access Management
+router.get('/operators', requirePlatformRole('SUPER_ADMIN'), asyncHandler(listOperatorsHandler));
+router.post(
+  '/operators',
+  requirePlatformRole('SUPER_ADMIN'),
+  validate(createOperatorSchema),
+  asyncHandler(createOperatorHandler),
+);
+router.patch(
+  '/operators/:id',
+  requirePlatformRole('SUPER_ADMIN'),
+  validate(updateOperatorSchema),
+  asyncHandler(updateOperatorHandler),
+);
 
 // Tenancy Management
 router.get('/organizations', asyncHandler(listOrgsHandler));

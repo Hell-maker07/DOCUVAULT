@@ -2,3 +2,4 @@ node_modules
 package-lock.json
 docs/*.svg
 .storage_vault
+db/migrations/*.sql

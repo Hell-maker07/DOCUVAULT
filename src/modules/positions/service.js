@@ -1,4 +1,4 @@
-import { withTransaction } from '../../config/db.js';
+import { withTransaction, query } from '../../config/db.js';
 import { appendAudit } from '../audit/auditWriter.js';
 import AppError from '../../utils/AppError.js';
 import {
@@ -64,6 +64,30 @@ export async function updatePosition(adminUser, posId, input, ip = null) {
     if (titleConflict) {
       throw new AppError(
         `Position title '${input.title}' already in use in your organisation`,
+        409,
+        'CONFLICT',
+      );
+    }
+  }
+
+  if (
+    input.permissions !== undefined &&
+    Array.isArray(current.permissions) &&
+    current.permissions.includes('MANAGE_ORG') &&
+    !input.permissions.includes('MANAGE_ORG')
+  ) {
+    const { rows } = await query(
+      `SELECT count(DISTINCT u.id)::int AS n
+       FROM users u
+       JOIN departments d ON d.id = u.department_id
+       JOIN position_permissions pp ON pp.position_id = u.position_id
+       JOIN permissions perm ON perm.id = pp.permission_id
+       WHERE d.org_id = $1 AND u.is_active = true AND perm.code = 'MANAGE_ORG' AND u.position_id <> $2`,
+      [adminUser.orgId, posId],
+    );
+    if ((rows[0]?.n || 0) === 0) {
+      throw new AppError(
+        'Cannot remove MANAGE_ORG from the last administrator position with active admins',
         409,
         'CONFLICT',
       );

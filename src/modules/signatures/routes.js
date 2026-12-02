@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { authenticate } from '../../middlewares/auth.js';
-import { authorizeDocument } from '../../middlewares/authorize.js';
+import { authorizeDocument, requirePermission } from '../../middlewares/authorize.js';
 import { validate } from '../../middlewares/validate.js';
 import { documentVersionParamsSchema, signatureIdParamsSchema } from './schema.js';
 import {
@@ -33,10 +33,11 @@ router.get(
   asyncHandler(getSignaturesHandler),
 );
 
-// DE-05 Q06: Latest versions that nobody has signed yet
+// DE-05 Q06: Latest versions that nobody has signed yet (clearance & scope filtered)
 router.get(
   '/signatures/stats/unsigned-latest',
   authenticate,
+  requirePermission('VIEW'),
   asyncHandler(getUnsignedLatestHandler),
 );
 

@@ -14,6 +14,16 @@ export async function meHandler(req, res) {
   return ok(res, req.platformAdmin, 'Platform administrator profile');
 }
 
+export async function changePasswordHandler(req, res) {
+  const result = await service.changePlatformPassword({
+    admin: req.platformAdmin,
+    currentPassword: req.body.currentPassword,
+    newPassword: req.body.newPassword,
+    ipAddress: req.ip,
+  });
+  return ok(res, result, 'Platform password updated successfully');
+}
+
 export async function overviewHandler(_req, res) {
   const overview = await service.getOverview();
   return ok(res, overview, 'Platform overview metrics retrieved');
@@ -58,8 +68,9 @@ export async function updateOrgMetadataHandler(req, res) {
 export async function getAuditLogsHandler(req, res) {
   const result = await service.getPlatformAuditLogs({
     page: Math.max(1, parseInt(req.query.page, 10) || 1),
-    pageSize: Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 50)),
+    pageSize: Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 25)),
     action: req.query.action ? String(req.query.action).trim() : null,
+    search: req.query.q ? String(req.query.q).trim() : null,
   });
   return ok(res, result, 'Platform audit logs retrieved');
 }
@@ -93,4 +104,32 @@ export async function dismissBroadcastHandler(req, res) {
 export async function getConfigHandler(_req, res) {
   const conf = service.getPlatformConfig();
   return ok(res, conf, 'Platform configuration retrieved');
+}
+
+export async function listOperatorsHandler(_req, res) {
+  const operators = await service.listOperators();
+  return ok(res, operators, 'Platform operators retrieved');
+}
+
+export async function createOperatorHandler(req, res) {
+  const createdOp = await service.createOperator({
+    email: req.body.email,
+    fullName: req.body.fullName,
+    password: req.body.password,
+    role: req.body.role,
+    admin: req.platformAdmin,
+    ipAddress: req.ip,
+  });
+  return created(res, createdOp, 'Platform operator granted access');
+}
+
+export async function updateOperatorHandler(req, res) {
+  const updated = await service.updateOperator({
+    targetId: req.params.id,
+    isActive: req.body.isActive,
+    role: req.body.role,
+    admin: req.platformAdmin,
+    ipAddress: req.ip,
+  });
+  return ok(res, updated, 'Platform operator updated');
 }

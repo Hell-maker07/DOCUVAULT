@@ -3,6 +3,7 @@ import { storage } from '../../storage/index.js';
 import { verifyIntegrity } from '../../utils/hash.js';
 import { signHash, verifyHash, unwrap } from '../../utils/keys.js';
 import { appendAudit, writeAudit } from '../audit/auditWriter.js';
+import { decide } from '../../policy/decide.js';
 import AppError from '../../utils/AppError.js';
 import {
   findVersionForSigning,
@@ -206,10 +207,17 @@ export async function getSignaturesForVersion({ documentId, versionNo }, client 
  * @param {string} signatureId
  * @param {import('pg').PoolClient|import('pg').Pool} [client]
  */
-export async function verifySignatureById(signatureId, client = getPool()) {
+export async function verifySignatureById(signatureId, user, client = getPool()) {
   const row = await findSignatureById(client, signatureId);
-  if (!row) {
+  if (!row || (user && row.org_id !== user.orgId)) {
     throw new AppError('Signature not found', 404, 'NOT_FOUND');
+  }
+
+  if (user) {
+    const decision = await decide(client, user.id, row.document_id, 'VIEW');
+    if (!decision.ok) {
+      throw new AppError('Signature not found', 404, 'NOT_FOUND');
+    }
   }
 
   const isValid = verifyHash(row.public_key, row.sha256.trim(), row.signature);
@@ -238,6 +246,6 @@ export async function verifySignatureById(signatureId, client = getPool()) {
  * @param {string} orgId
  * @param {import('pg').PoolClient|import('pg').Pool} [client]
  */
-export async function getUnsignedLatest(orgId, client = getPool()) {
-  return findUnsignedLatestVersions(client, orgId);
+export async function getUnsignedLatest(user, client = getPool()) {
+  return findUnsignedLatestVersions(client, user);
 }

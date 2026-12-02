@@ -57,7 +57,15 @@ export async function createOrgBootstrap(tx, params) {
     [position.id],
   );
 
-  // 5. Insert initial administrator user
+  // 5. Seed default document types for the new organisation
+  await tx.query(
+    `INSERT INTO document_types (org_id, name)
+     SELECT $1, n FROM unnest($2::text[]) AS n
+     ON CONFLICT (org_id, name) DO NOTHING`,
+    [organization.id, ['Policy', 'Report', 'Contract', 'Memo', 'Other']],
+  );
+
+  // 6. Insert initial administrator user
   const userRes = await tx.query(
     `INSERT INTO users (
        department_id, position_id, email, full_name,

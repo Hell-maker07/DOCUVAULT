@@ -24,7 +24,7 @@ export class LocalStorageAdapter {
     // Remove leading slashes to keep resolution relative to rootDir
     const normalized = storagePath.replace(/^[/\\]+/, '');
     const resolved = path.resolve(this.rootDir, normalized);
-    if (!resolved.startsWith(this.rootDir)) {
+    if (resolved !== this.rootDir && !resolved.startsWith(this.rootDir + path.sep)) {
       throw new AppError(
         'Illegal storage path: directory traversal detected',
         400,

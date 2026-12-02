@@ -1,9 +1,34 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { closePool } from '../src/config/db.js';
 
 const app = createApp();
 
 describe('Step 9: Auth UI & Static Pages Integration', () => {
+  let adminCookie;
+
+  beforeAll(async () => {
+    const suffix = Date.now().toString();
+    const resOrg = await request(app)
+      .post('/api/v1/orgs')
+      .send({
+        name: `Auth UI Org ${suffix}`,
+        orgType: 'CORPORATE',
+        department: 'Security',
+        departmentCode: 'SEC',
+        adminName: 'Auth UI Admin',
+        email: `auth_ui_${suffix}@ui.test`,
+        password: 'StrongAdminPassword123!',
+      });
+    expect(resOrg.status).toBe(201);
+    adminCookie = resOrg.headers['set-cookie'];
+    expect(adminCookie).toBeDefined();
+  });
+
+  afterAll(async () => {
+    await closePool();
+  });
+
   describe('Static Page Routing & Serving', () => {
     it('GET / serves index.html with redirect logic', async () => {
       const res = await request(app).get('/');
@@ -47,15 +72,23 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
       expect(res.text).toContain('window.DocuVaultToast');
     });
 
-    it('GET /dashboard serves dashboard.html with status 200', async () => {
-      const res = await request(app).get('/dashboard');
+    it('redirects unauthenticated requests on /dashboard, /dashboard.html, and /admin to /login', async () => {
+      for (const p of ['/dashboard', '/dashboard.html', '/admin']) {
+        const res = await request(app).get(p);
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toMatch(/^\/login\?redirect=/);
+      }
+    });
+
+    it('GET /dashboard serves dashboard.html with status 200 for authenticated MANAGE_ORG admin', async () => {
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/text\/html/);
       expect(res.text).toContain('DOCUVAULT - Organisation Admin Dashboard');
     });
 
-    it('GET /admin serves dashboard.html with status 200', async () => {
-      const res = await request(app).get('/admin');
+    it('GET /admin serves dashboard.html with status 200 for authenticated MANAGE_ORG admin', async () => {
+      const res = await request(app).get('/admin').set('Cookie', adminCookie);
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/text\/html/);
       expect(res.text).toContain('DOCUVAULT - Organisation Admin Dashboard');
@@ -159,7 +192,7 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
 
   describe('Organisation Admin Dashboard Specific Requirements', () => {
     it('contains exact visual palette, typography and responsive layout structure', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       const html = res.text;
 
       // Brand & palette tokens
@@ -187,7 +220,7 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
     });
 
     it('implements Dashboard Overview with 3 summary cards and 3 quick actions', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       const html = res.text;
 
       expect(html).toContain('Welcome to your Organisation Dashboard');
@@ -203,7 +236,7 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
     });
 
     it('implements Departments management with search and modal', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       const html = res.text;
 
       expect(html).toContain('id="tab-departments"');
@@ -215,7 +248,7 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
     });
 
     it('implements Positions & Permissions with clearance levels and grouped permissions', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       const html = res.text;
 
       expect(html).toContain('id="tab-positions"');
@@ -236,7 +269,7 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
     });
 
     it('implements Organisation Members section with search, filter, and Add Member modal', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       const html = res.text;
 
       expect(html).toContain('id="tab-users"');
@@ -253,7 +286,7 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
     });
 
     it('implements Member Permissions Editing and Deletion controls in Organisation Members section', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       const html = res.text;
 
       // Edit Member & Permissions Modal
@@ -285,7 +318,7 @@ describe('Step 9: Auth UI & Static Pages Integration', () => {
     });
 
     it('respects design boundaries: does not include document vault or audit log viewer screens', async () => {
-      const res = await request(app).get('/dashboard');
+      const res = await request(app).get('/dashboard').set('Cookie', adminCookie);
       const html = res.text;
 
       // Must not contain document vault UI

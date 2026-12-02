@@ -421,5 +421,86 @@ describe('Neon PostgreSQL Persistence: Employee Management Audit & Tests', () =>
       expect(loginRes.status).toBe(401);
       expect(loginRes.body.success).toBe(false);
     });
+
+    it('permanently removes member on ?permanent=true (hard delete if unused, archived if referenced)', async () => {
+      // 1. Fresh user with no audit/vault history -> hard deleted
+      const freshEmail = `hard_del_${testSuffix}@persistence.test`;
+      const createFresh = await request(app)
+        .post('/api/v1/users')
+        .set('Authorization', `Bearer ${orgAAdminToken}`)
+        .send({
+          fullName: 'Hard Delete Candidate',
+          email: freshEmail,
+          password: 'Password123!',
+          departmentId: orgADept.id,
+          positionId: orgAPos.id,
+        });
+      expect(createFresh.status).toBe(201);
+      const freshId = createFresh.body.data.id;
+
+      const hardDelRes = await request(app)
+        .delete(`/api/v1/users/${freshId}?permanent=true`)
+        .set('Authorization', `Bearer ${orgAAdminToken}`);
+      expect(hardDelRes.status).toBe(200);
+      expect(hardDelRes.body.data.deleted).toBe(true);
+      expect(hardDelRes.body.data.mode).toBe('hard');
+
+      const { rows: freshRows } = await query('SELECT id FROM users WHERE id = $1', [freshId]);
+      expect(freshRows).toHaveLength(0);
+
+      // Email is freed for re-enrollment
+      const reEnroll = await request(app)
+        .post('/api/v1/users')
+        .set('Authorization', `Bearer ${orgAAdminToken}`)
+        .send({
+          fullName: 'Re-Enrolled Member',
+          email: freshEmail,
+          password: 'Password123!',
+          departmentId: orgADept.id,
+          positionId: orgAPos.id,
+        });
+      expect(reEnroll.status).toBe(201);
+
+      // 2. Active user who has already logged in (referenced in immutable audit_logs) -> archived & removed from list
+      const loggedEmail = `logged_del_${testSuffix}@persistence.test`;
+      const createLogged = await request(app)
+        .post('/api/v1/users')
+        .set('Authorization', `Bearer ${orgAAdminToken}`)
+        .send({
+          fullName: 'History Member',
+          email: loggedEmail,
+          password: 'Password123!',
+          departmentId: orgADept.id,
+          positionId: orgAPos.id,
+        });
+      expect(createLogged.status).toBe(201);
+      const loggedId = createLogged.body.data.id;
+
+      const loginUser = await request(app).post('/api/v1/auth/login').send({
+        email: loggedEmail,
+        password: 'Password123!',
+      });
+      expect(loginUser.status).toBe(200);
+      const userJwt = loginUser.body.data.accessToken;
+
+      const archDelRes = await request(app)
+        .delete(`/api/v1/users/${loggedId}?permanent=true`)
+        .set('Authorization', `Bearer ${orgAAdminToken}`);
+      expect(archDelRes.status).toBe(200);
+      expect(archDelRes.body.data.deleted).toBe(true);
+      expect(archDelRes.body.data.mode).toBe('archived');
+
+      // Removed from org member list and GET /users/:id
+      const listRes = await request(app)
+        .get('/api/v1/users')
+        .set('Authorization', `Bearer ${orgAAdminToken}`);
+      expect(listRes.body.data.some((u) => u.id === loggedId)).toBe(false);
+
+      // Existing JWT immediately rejected & email freed
+      const meAfterDelete = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${userJwt}`);
+      expect(meAfterDelete.status).toBe(401);
+    });
   });
 });

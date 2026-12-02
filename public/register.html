@@ -984,20 +984,13 @@
         });
       });
 
-      // Form submit & button click event handlers
+      // Form submit event handler (submitBtn already binds onclick="handleRegistration(event)")
       const regForm = document.getElementById('orgRegistrationForm');
       if (regForm) {
         regForm.addEventListener('submit', (e) => {
           e.preventDefault();
           handleRegistration(e);
           return false;
-        });
-      }
-
-      const submitBtnEl = document.getElementById('submitBtn');
-      if (submitBtnEl) {
-        submitBtnEl.addEventListener('click', (e) => {
-          handleRegistration(e);
         });
       }
 
@@ -1073,6 +1066,9 @@
       async function handleRegistration(e) {
         if (e && e.preventDefault) e.preventDefault();
 
+        const submitBtn = document.getElementById('submitBtn');
+        if (submitBtn && submitBtn.disabled) return;
+
         const orgName = orgNameInput.value.trim();
         const orgType = orgTypeSelect.value;
         const department = initialDeptInput.value.trim();
@@ -1122,7 +1118,6 @@
         if (hasError) return;
 
         // Loading state in submit button
-        const submitBtn = document.getElementById('submitBtn');
         const spinner = document.getElementById('submitSpinner');
         const btnText = document.getElementById('submitBtnText');
         const arrow = document.getElementById('submitArrow');

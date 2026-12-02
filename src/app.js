@@ -16,14 +16,60 @@ import documentsRoutes from './modules/documents/routes.js';
 import documentTypesRoutes from './modules/documents/documentTypesRoutes.js';
 import platformRoutes from './modules/platform/routes.js';
 import { notFound, errorHandler } from './middlewares/error.js';
+import { apiRateLimiter } from './middlewares/rateLimit.js';
+import { requireTenantPageAuth } from './middlewares/pageAuth.js';
+import { clearTenantSessionCookie } from './utils/cookies.js';
+import { config } from './config/env.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const publicDir = path.resolve(__dirname, '../public');
 
+const RESERVED_PORTAL_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/toast.js',
+  '/login',
+  '/login.html',
+  '/register',
+  '/register.html',
+  '/home',
+  '/home.html',
+  '/vault',
+  '/dashboard',
+  '/dashboard.html',
+  '/admin',
+  '/super-admin',
+  '/superadmin',
+  '/platform',
+  '/super-admin.html',
+  '/api',
+  '/api/v1',
+]);
+
+function resolveSuperAdminPortalPath() {
+  const raw = (process.env.SUPER_ADMIN_PATH ?? config.SUPER_ADMIN_PATH ?? '').trim();
+  if (!raw) return null;
+  const normalized = (raw.startsWith('/') ? raw : `/${raw}`).replace(/\/+$/, '');
+  if (!normalized || normalized.startsWith('/api/') || RESERVED_PORTAL_PATHS.has(normalized)) {
+    console.error('[DocuVault] Ignoring invalid or reserved SUPER_ADMIN_PATH value');
+    return null;
+  }
+  return normalized;
+}
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', config.TRUST_PROXY);
+  const frameAncestors =
+    config.NODE_ENV === 'production' ? ["'self'"] : ["'self'", 'vscode-webview:'];
+  const corsOrigins = config.CORS_ORIGIN
+    ? config.CORS_ORIGIN.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : null;
+
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -35,25 +81,68 @@ export function createApp() {
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
           imgSrc: ["'self'", 'data:', 'blob:'],
           connectSrc: ["'self'"],
-          frameAncestors: ["'self'", 'vscode-webview:', '*'],
+          frameAncestors,
+          upgradeInsecureRequests: config.NODE_ENV === 'production' ? [] : null,
         },
       },
-      xFrameOptions: false,
+      hsts: config.NODE_ENV === 'production',
+      frameguard: { action: 'sameorigin' },
     }),
   );
-  app.use(cors());
+  app.use(
+    cors({
+      origin: corsOrigins ?? (config.NODE_ENV === 'production' ? false : true),
+    }),
+  );
   app.use(express.json({ limit: '100kb' }));
+  app.use('/api/', apiRateLimiter);
+
+  const sendLoginPage = (req, res) => {
+    const reason = typeof req.query.reason === 'string' ? req.query.reason : '';
+    if (reason === 'session_expired' || reason === 'logout') {
+      clearTenantSessionCookie(req, res);
+    }
+    return res.sendFile(path.join(publicDir, 'login.html'));
+  };
+
+  app.get('/login', sendLoginPage);
+  app.get('/login.html', sendLoginPage);
+  app.get('/register', (_req, res) => res.sendFile(path.join(publicDir, 'register.html')));
+  app.get('/register.html', (_req, res) => res.sendFile(path.join(publicDir, 'register.html')));
+
+  // Protected tenant web pages (enforced server-side via HttpOnly session cookie before static serving)
+  app.get(
+    ['/dashboard', '/dashboard.html', '/admin'],
+    requireTenantPageAuth({ requireManageOrg: true }),
+    (_req, res) => res.sendFile(path.join(publicDir, 'dashboard.html')),
+  );
+  app.get(['/home', '/home.html', '/vault'], requireTenantPageAuth(), (_req, res) =>
+    res.sendFile(path.join(publicDir, 'home.html')),
+  );
+
+  // Super Admin portal routing: never publicly guessable in production or when SUPER_ADMIN_PATH is configured
+  const isProd = (process.env.NODE_ENV ?? config.NODE_ENV) === 'production';
+  const customSuperAdminPath = resolveSuperAdminPortalPath();
+  app.get('/super-admin.html', notFound);
+  if (customSuperAdminPath) {
+    app.get(['/super-admin', '/superadmin', '/platform'], notFound);
+    app.get(customSuperAdminPath, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.sendFile(path.join(publicDir, 'super-admin.html'));
+    });
+  } else if (isProd) {
+    app.get(['/super-admin', '/superadmin', '/platform'], notFound);
+  } else {
+    const sendSuperAdminPage = (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.sendFile(path.join(publicDir, 'super-admin.html'));
+    };
+    app.get('/super-admin', sendSuperAdminPage);
+    app.get('/superadmin', sendSuperAdminPage);
+    app.get('/platform', sendSuperAdminPage);
+  }
 
   app.use(express.static(publicDir));
-  app.get('/login', (_req, res) => res.sendFile(path.join(publicDir, 'login.html')));
-  app.get('/register', (_req, res) => res.sendFile(path.join(publicDir, 'register.html')));
-  app.get('/dashboard', (_req, res) => res.sendFile(path.join(publicDir, 'dashboard.html')));
-  app.get('/admin', (_req, res) => res.sendFile(path.join(publicDir, 'dashboard.html')));
-  app.get('/home', (_req, res) => res.sendFile(path.join(publicDir, 'home.html')));
-  app.get('/vault', (_req, res) => res.sendFile(path.join(publicDir, 'home.html')));
-  app.get('/super-admin', (_req, res) => res.sendFile(path.join(publicDir, 'super-admin.html')));
-  app.get('/superadmin', (_req, res) => res.sendFile(path.join(publicDir, 'super-admin.html')));
-  app.get('/platform', (_req, res) => res.sendFile(path.join(publicDir, 'super-admin.html')));
 
   app.use('/api/v1/health', healthRoutes);
   app.use('/api/v1/orgs', orgsRoutes);

@@ -437,6 +437,7 @@
         <!-- Scrollable Tab Content Container -->
         <main class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 lg:p-8">
           <div class="max-w-7xl mx-auto space-y-6">
+            <div id="platform-notices-banner" class="hidden space-y-2"></div>
             <!-- ==================== TAB 1: OVERVIEW ==================== -->
             <section id="tab-overview" class="tab-pane space-y-6">
               <!-- Header Banner -->
@@ -1494,10 +1495,14 @@
               <input
                 id="edit-member-email-input"
                 type="email"
+                readonly
                 placeholder="e.g. j.miller@acme.com"
-                class="w-full h-10 px-3 text-xs bg-fawn-surface border border-warm-border rounded-lg text-space-indigo focus:bg-white focus:border-dusk-blue outline-none transition-colors"
+                class="w-full h-10 px-3 text-xs bg-fawn-subtle border border-warm-border rounded-lg text-text-muted cursor-not-allowed outline-none"
                 required
               />
+              <p class="text-[10px] text-text-muted">
+                Work email cannot be changed after enrollment.
+              </p>
               <p id="edit-member-email-error" class="hidden text-xs text-red-600 mt-1"></p>
             </div>
           </div>
@@ -1566,15 +1571,19 @@
           <div class="space-y-3 pt-2 border-t border-warm-border/60">
             <div class="flex items-center justify-between">
               <label class="block text-xs font-bold text-space-indigo uppercase tracking-wider">
-                User Granular Permissions
+                Effective Position Permissions
               </label>
               <span
                 id="edit-member-custom-badge"
                 class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200"
               >
-                Customized Permissions
+                Inherited from Position
               </span>
             </div>
+            <p class="text-[11px] text-text-muted">
+              Permissions are enforced by the assigned Position. Change Position above or configure
+              roles in Positions &amp; Permissions.
+            </p>
 
             <!-- Document Operations Group -->
             <div class="p-3 bg-fawn-surface rounded-xl border border-warm-border/80 space-y-2">
@@ -1730,6 +1739,16 @@
 
     <!-- ==================== DASHBOARD JAVASCRIPT LOGIC ==================== -->
     <script>
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
       // State Store
       const state = {
         activeTab: 'overview',
@@ -2109,39 +2128,45 @@
           }
 
           const token = localStorage.getItem('dv_token');
-          if (token) {
-            const res = await fetch('/api/v1/auth/me', {
-              headers: { Authorization: `Bearer ${token}` },
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (data?.data) {
-                const { user, organization, department, position, permissions } = data.data;
-                if (organization?.name) state.organization.name = organization.name;
-                if (organization?.id) state.organization.id = organization.id;
-                if (organization?.orgType) state.organization.orgType = organization.orgType;
-                if (user?.fullName) state.currentAdmin.name = user.fullName;
-                if (user?.email) state.currentAdmin.email = user.email;
+          if (!token) {
+            window.location.replace('/login.html?redirect=%2Fdashboard');
+            return;
+          }
 
-                // Enforce RBAC permission: Only users with MANAGE_ORG may access the Organisation Admin Dashboard
-                if (Array.isArray(permissions) && !permissions.includes('MANAGE_ORG')) {
-                  window.location.replace('/home.html');
-                  return;
-                }
+          const res = await fetch('/api/v1/auth/me', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.data) {
+              const { user, organization, department, position, permissions } = data.data;
+              if (organization?.name) state.organization.name = organization.name;
+              if (organization?.id) state.organization.id = organization.id;
+              if (organization?.orgType) state.organization.orgType = organization.orgType;
+              if (user?.fullName) state.currentAdmin.name = user.fullName;
+              if (user?.email) state.currentAdmin.email = user.email;
 
-                // Load real departments, positions, and organisation members directly from Neon PostgreSQL
-                await Promise.all([
-                  reloadDepartmentsFromBackend(),
-                  reloadPositionsFromBackend(),
-                  reloadUsersFromBackend(),
-                ]);
+              // Enforce RBAC permission: Only users with MANAGE_ORG may access the Organisation Admin Dashboard
+              if (Array.isArray(permissions) && !permissions.includes('MANAGE_ORG')) {
+                window.location.replace('/home.html?denied=dashboard');
+                return;
               }
-            } else if (res.status === 401) {
-              localStorage.removeItem('dv_token');
-              localStorage.removeItem('dv_user');
-              window.location.href = '/login.html';
-              return;
+
+              // Load real departments, positions, and organisation members directly from Neon PostgreSQL
+              await Promise.all([
+                reloadDepartmentsFromBackend(),
+                reloadPositionsFromBackend(),
+                reloadUsersFromBackend(),
+                loadPlatformBroadcasts(),
+              ]);
             }
+          } else if (res.status === 401 || res.status === 403) {
+            localStorage.removeItem('dv_token');
+            localStorage.removeItem('dv_user');
+            localStorage.removeItem('dv_org');
+            const reasonParam = res.status === 401 ? 'expired=1' : 'reason=suspended';
+            window.location.replace(`/login.html?${reasonParam}&redirect=%2Fdashboard`);
+            return;
           }
         } catch (err) {
           console.warn('Session load warning:', err);
@@ -2212,8 +2237,8 @@
               const count = state.members.filter((m) => m.departmentId === d.id).length;
               return `
                 <tr class="hover:bg-fawn-surface/60 transition-colors">
-                  <td class="py-3 px-4 font-mono font-bold text-dusk-blue text-xs">${d.code}</td>
-                  <td class="py-3 px-4 font-semibold text-space-indigo">${d.name}</td>
+                  <td class="py-3 px-4 font-mono font-bold text-dusk-blue text-xs">${escapeHtml(d.code)}</td>
+                  <td class="py-3 px-4 font-semibold text-space-indigo">${escapeHtml(d.name)}</td>
                   <td class="py-3 px-4 text-text-muted">${count} ${count === 1 ? 'member' : 'members'}</td>
                   <td class="py-3 px-4">
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-fawn-subtle text-space-indigo border border-warm-border">Dedicated</span>
@@ -2256,10 +2281,10 @@
             const count = state.members.filter((m) => m.departmentId === d.id).length;
             return `
               <tr class="hover:bg-fawn-surface/50 transition-colors">
-                <td class="py-3.5 px-4 font-mono font-bold text-dusk-blue text-xs">${d.code}</td>
+                <td class="py-3.5 px-4 font-mono font-bold text-dusk-blue text-xs">${escapeHtml(d.code)}</td>
                 <td class="py-3.5 px-4 font-semibold text-space-indigo">
-                  <p class="text-xs">${d.name}</p>
-                  <p class="text-[10px] text-text-muted mt-0.5">ID: ${d.id}</p>
+                  <p class="text-xs">${escapeHtml(d.name)}</p>
+                  <p class="text-[10px] text-text-muted mt-0.5">ID: ${escapeHtml(d.id)}</p>
                 </td>
                 <td class="py-3.5 px-4 text-text-muted">
                   <span class="inline-flex items-center gap-1.5 font-medium">
@@ -2270,12 +2295,12 @@
                 <td class="py-3.5 px-4">
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span>${d.status || 'Active'}</span>
+                    <span>${escapeHtml(d.status || 'Active')}</span>
                   </span>
                 </td>
                 <td class="py-3.5 px-4 text-right">
                   <div class="inline-flex items-center gap-2">
-                    <button type="button" onclick="openEditDeptModal('${d.id}')" class="px-2.5 py-1 text-xs font-semibold text-space-indigo bg-fawn-subtle hover:bg-fawn-light/60 rounded border border-warm-border transition-colors cursor-pointer">
+                    <button type="button" onclick="openEditDeptModal('${escapeHtml(d.id)}')" class="px-2.5 py-1 text-xs font-semibold text-space-indigo bg-fawn-subtle hover:bg-fawn-light/60 rounded border border-warm-border transition-colors cursor-pointer">
                       Edit
                     </button>
                   </div>
@@ -2328,11 +2353,11 @@
                 <div>
                   <div class="flex items-start justify-between gap-3 mb-2">
                     <div>
-                      <h3 class="text-sm font-bold text-space-indigo">${p.title}</h3>
-                      <span class="text-[10px] font-mono text-text-muted">Scope: ${p.deptScope}</span>
+                      <h3 class="text-sm font-bold text-space-indigo">${escapeHtml(p.title)}</h3>
+                      <span class="text-[10px] font-mono text-text-muted">Scope: ${escapeHtml(p.deptScope)}</span>
                     </div>
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${clr.badge}">
-                      ${clr.name}
+                      ${escapeHtml(clr.name)}
                     </span>
                   </div>
 
@@ -2344,7 +2369,7 @@
                         .map(
                           (perm) => `
                             <span class="inline-block px-2 py-0.5 text-[10px] font-mono font-semibold rounded bg-fawn-subtle text-space-indigo border border-warm-border/80">
-                              ${perm}
+                              ${escapeHtml(perm)}
                             </span>
                           `,
                         )
@@ -2355,7 +2380,7 @@
 
                 <div class="pt-3 border-t border-warm-border/60 flex items-center justify-between text-xs text-text-muted">
                   <span>${memberCount} assigned ${memberCount === 1 ? 'member' : 'members'}</span>
-                  <button type="button" onclick="openEditPosModal('${p.id}')" class="px-2.5 py-1 text-xs font-semibold text-dusk-blue hover:text-space-indigo hover:bg-fawn-subtle rounded border border-warm-border transition-colors cursor-pointer">
+                  <button type="button" onclick="openEditPosModal('${escapeHtml(p.id)}')" class="px-2.5 py-1 text-xs font-semibold text-dusk-blue hover:text-space-indigo hover:bg-fawn-subtle rounded border border-warm-border transition-colors cursor-pointer">
                     Configure
                   </button>
                 </div>
@@ -2394,13 +2419,18 @@
         const selectedDept = deptFilter?.value || 'ALL';
 
         // Update Department Dropdown in filter
-        if (deptFilter && deptFilter.options.length <= 1) {
+        if (deptFilter) {
+          const prevDept = deptFilter.value || 'ALL';
+          deptFilter.innerHTML = '<option value="ALL">All Departments</option>';
           state.departments.forEach((d) => {
             const opt = document.createElement('option');
             opt.value = d.id;
             opt.textContent = `${d.code} - ${d.name}`;
             deptFilter.appendChild(opt);
           });
+          if ([...deptFilter.options].some((o) => o.value === prevDept)) {
+            deptFilter.value = prevDept;
+          }
         }
 
         const filtered = state.members.filter((m) => {
@@ -2453,24 +2483,24 @@
                 <td class="py-3.5 px-4 font-semibold text-space-indigo">
                   <div class="flex items-center gap-2.5">
                     <div class="w-7 h-7 rounded-full bg-space-indigo/10 border border-warm-border text-space-indigo flex items-center justify-center font-bold text-[11px] shrink-0">
-                      ${initials}
+                      ${escapeHtml(initials)}
                     </div>
-                    <span class="text-xs">${m.name}</span>
+                    <span class="text-xs">${escapeHtml(m.name)}</span>
                   </div>
                 </td>
-                <td class="py-3.5 px-4 text-xs font-mono text-text-muted">${m.email}</td>
+                <td class="py-3.5 px-4 text-xs font-mono text-text-muted">${escapeHtml(m.email)}</td>
                 <td class="py-3.5 px-4 text-xs font-medium text-space-indigo">
                   <span class="inline-flex items-center gap-1.5">
-                    <span class="font-mono text-[10px] font-bold text-dusk-blue">${dept.code}</span>
-                    <span class="truncate max-w-[140px]">${dept.name}</span>
+                    <span class="font-mono text-[10px] font-bold text-dusk-blue">${escapeHtml(dept.code)}</span>
+                    <span class="truncate max-w-[140px]">${escapeHtml(dept.name)}</span>
                   </span>
                 </td>
                 <td class="py-3.5 px-4">
                   <div class="flex flex-col gap-1">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="text-xs font-semibold text-space-indigo">${pos.title}</span>
+                      <span class="text-xs font-semibold text-space-indigo">${escapeHtml(pos.title)}</span>
                       <span class="inline-block w-max px-1.5 py-0.2 rounded text-[9px] font-bold border ${clr.badge}">
-                        Level ${pos.clearanceLevel} Clearance
+                        Level ${escapeHtml(pos.clearanceLevel)} Clearance
                       </span>
                       ${
                         isCustom
@@ -2482,7 +2512,7 @@
                       ${memberPerms
                         .map(
                           (perm) =>
-                            `<span class="inline-block px-1.5 py-0.2 text-[9px] font-mono font-semibold rounded bg-fawn-subtle text-space-indigo border border-warm-border/80">${perm}</span>`,
+                            `<span class="inline-block px-1.5 py-0.2 text-[9px] font-mono font-semibold rounded bg-fawn-subtle text-space-indigo border border-warm-border/80">${escapeHtml(perm)}</span>`,
                         )
                         .join('')}
                     </div>
@@ -2503,17 +2533,17 @@
                     <button
                       type="button"
                       data-action="edit-member"
-                      data-member-id="${m.id}"
-                      onclick="openEditMemberModal('${m.id}')"
+                      data-member-id="${escapeHtml(m.id)}"
+                      onclick="openEditMemberModal('${escapeHtml(m.id)}')"
                       class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-space-indigo bg-fawn-subtle hover:bg-fawn-light/60 rounded-md border border-warm-border transition-colors cursor-pointer"
-                      title="Edit Member Profile & Granular Permissions"
+                      title="Edit Member Profile &amp; Granular Permissions"
                     >
                       <span class="material-symbols-outlined text-[14px] text-fawn">tune</span>
                       <span>Edit Permissions</span>
                     </button>
                     <button
                       type="button"
-                      onclick="toggleMemberActive('${m.id}')"
+                      onclick="toggleMemberActive('${escapeHtml(m.id)}')"
                       class="px-2 py-1 text-[11px] font-medium rounded-md border border-warm-border text-text-muted hover:text-space-indigo hover:bg-fawn-subtle transition-colors cursor-pointer"
                     >
                       ${m.isActive ? 'Deactivate' : 'Activate'}
@@ -2521,8 +2551,8 @@
                     <button
                       type="button"
                       data-action="delete-member"
-                      data-member-id="${m.id}"
-                      onclick="openDeleteMemberModal('${m.id}')"
+                      data-member-id="${escapeHtml(m.id)}"
+                      onclick="openDeleteMemberModal('${escapeHtml(m.id)}')"
                       class="p-1 text-text-muted hover:text-red-600 rounded-md hover:bg-red-50 transition-colors cursor-pointer"
                       title="Delete Member"
                     >
@@ -2601,7 +2631,7 @@
           deptSelect.innerHTML = state.departments
             .map(
               (d) =>
-                `<option value="${d.id}" ${d.id === member.departmentId ? 'selected' : ''}>${d.code} - ${d.name}</option>`,
+                `<option value="${escapeHtml(d.id)}" ${d.id === member.departmentId ? 'selected' : ''}>${escapeHtml(d.code)} - ${escapeHtml(d.name)}</option>`,
             )
             .join('');
         }
@@ -2611,17 +2641,20 @@
           posSelect.innerHTML = state.positions
             .map(
               (p) =>
-                `<option value="${p.id}" ${p.id === member.positionId ? 'selected' : ''}>${p.title} (Level ${p.clearanceLevel})</option>`,
+                `<option value="${escapeHtml(p.id)}" ${p.id === member.positionId ? 'selected' : ''}>${escapeHtml(p.title)} (Level ${escapeHtml(p.clearanceLevel)})</option>`,
             )
             .join('');
         }
 
-        // Set permission checkboxes
+        // Set permission checkboxes (read-only view of Position permissions)
         const activePerms = getMemberPermissions(member);
         const allPerms = ['VIEW', 'UPLOAD', 'EDIT', 'SIGN', 'SHARE', 'AUDIT', 'MANAGE_ORG'];
         allPerms.forEach((code) => {
           const chk = document.getElementById(`edit-perm-${code}`);
-          if (chk) chk.checked = activePerms.includes(code);
+          if (chk) {
+            chk.checked = activePerms.includes(code);
+            chk.disabled = true;
+          }
         });
 
         // Update clearance and scope labels
@@ -2839,7 +2872,7 @@
           try {
             const token = localStorage.getItem('dv_token');
             if (token) {
-              const res = await fetch(`/api/v1/users/${memberId}`, {
+              const res = await fetch(`/api/v1/users/${memberId}?permanent=true`, {
                 method: 'DELETE',
                 headers: {
                   Authorization: `Bearer ${token}`,
@@ -3171,7 +3204,10 @@
         const deptSelect = document.getElementById('member-dept-select');
         if (deptSelect) {
           deptSelect.innerHTML = state.departments
-            .map((d) => `<option value="${d.id}">${d.code} - ${d.name}</option>`)
+            .map(
+              (d) =>
+                `<option value="${escapeHtml(d.id)}">${escapeHtml(d.code)} - ${escapeHtml(d.name)}</option>`,
+            )
             .join('');
         }
 
@@ -3179,7 +3215,10 @@
         const posSelect = document.getElementById('member-pos-select');
         if (posSelect) {
           posSelect.innerHTML = state.positions
-            .map((p) => `<option value="${p.id}">${p.title} (Level ${p.clearanceLevel})</option>`)
+            .map(
+              (p) =>
+                `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)} (Level ${escapeHtml(p.clearanceLevel)})</option>`,
+            )
             .join('');
         }
 
@@ -3355,15 +3394,70 @@
       }
 
       // Logout
-      function handleLogout() {
+      async function handleLogout() {
+        const token = localStorage.getItem('dv_token');
+        if (token) {
+          await fetch('/api/v1/auth/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            keepalive: true,
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => {});
+        }
         localStorage.removeItem('dv_token');
         localStorage.removeItem('dv_user');
+        localStorage.removeItem('dv_org');
         if (window.DocuVaultToast) {
           DocuVaultToast.info('Signing out of secure enclave...', 'Signed Out');
         }
         setTimeout(() => {
           window.location.href = '/login.html';
         }, 400);
+      }
+
+      async function loadPlatformBroadcasts() {
+        const container = document.getElementById('platform-notices-banner');
+        if (!container) return;
+        try {
+          const res = await fetch('/api/v1/platform/broadcast/active?active=true');
+          if (!res.ok) return;
+          const body = await res.json();
+          const notices = Array.isArray(body?.data) ? body.data : [];
+          if (notices.length === 0) {
+            container.classList.add('hidden');
+            container.innerHTML = '';
+            return;
+          }
+          const esc = (s) =>
+            String(s || '')
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;');
+          container.innerHTML = notices
+            .map((n) => {
+              const cls =
+                n.severity === 'CRITICAL'
+                  ? 'bg-red-50 border-red-200 text-red-900'
+                  : n.severity === 'WARNING'
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-blue-50 border-blue-200 text-blue-900';
+              return `
+                <div class="px-4 py-3 rounded-xl border ${cls} flex items-start justify-between gap-3 text-xs">
+                  <div class="flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-[18px] mt-0.5">campaign</span>
+                    <div>
+                      <span class="font-bold">[${esc(n.severity)}] ${esc(n.title)}:</span>
+                      <span class="ml-1">${esc(n.message)}</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+          container.classList.remove('hidden');
+        } catch {
+          // Non-critical notice banner
+        }
       }
 
       // Expose all functions on window for inline handlers & external callers

@@ -3,6 +3,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { authenticate } from '../../middlewares/auth.js';
 import { requirePermission } from '../../middlewares/authorize.js';
 import { validate } from '../../middlewares/validate.js';
+import { heavyOpRateLimiter } from '../../middlewares/rateLimit.js';
 import { auditQuerySchema } from './schema.js';
 import {
   getAuditLogsHandler,
@@ -19,7 +20,7 @@ const router = Router();
 router.use(authenticate, requirePermission('AUDIT'));
 
 router.get('/verify-chain', asyncHandler(verifyChainHandler));
-router.post('/verify-all', asyncHandler(verifyAllFilesHandler));
+router.post('/verify-all', heavyOpRateLimiter, asyncHandler(verifyAllFilesHandler));
 router.get('/stats/denied-by-position', asyncHandler(getDeniedStatsHandler));
 router.get('/stats/active-users', asyncHandler(getActiveUsersStatsHandler));
 router.get('/:seq(\\d+)', asyncHandler(getAuditRowBySeqHandler));

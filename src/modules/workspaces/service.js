@@ -23,6 +23,13 @@ import {
  * @param {string|null} [params.ip]
  */
 export async function createWorkspace({ departmentId, name, description, user, ip = null }) {
+  const inScope =
+    user.deptScope === 'ORG' ||
+    (user.deptScope === 'OWN_DEPT' && departmentId === user.departmentId);
+  if (!inScope) {
+    throw new AppError('Department not found', 404, 'NOT_FOUND');
+  }
+
   const dept = await findDepartmentById(getPool(), departmentId);
   if (!dept || dept.org_id !== user.orgId) {
     throw new AppError('Department not found', 404, 'NOT_FOUND');

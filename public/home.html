@@ -54,7 +54,7 @@
       .custom-scrollbar::-webkit-scrollbar-thumb:hover {
         background: #b59778;
       }
-      .hidden {
+      .hidden:not([class*='sm:']):not([class*='md:']) {
         display: none !important;
       }
       [hidden] {
@@ -143,7 +143,7 @@
 
         <!-- View Switcher Tabs (Documents vs Audit Ledger) -->
         <div
-          class="hidden sm:flex items-center gap-1 bg-fawn-subtle p-1 rounded-xl border border-warm-border"
+          class="flex items-center gap-1 bg-fawn-subtle p-1 rounded-xl border border-warm-border"
         >
           <button
             id="tab-btn-docs"
@@ -220,6 +220,7 @@
 
     <!-- MAIN VAULT CONTENT -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div id="platform-notices-banner" class="hidden space-y-2"></div>
       <!-- HERO WELCOME & METRICS SECTION -->
       <section class="bg-surface-card rounded-2xl border border-warm-border shadow-xs p-6 sm:p-8">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -508,6 +509,12 @@
             </button>
           </div>
 
+          <!-- Tamper Alert Details Banner (Shown when any version is tampered or missing) -->
+          <div
+            id="modal-tamper-alert"
+            class="hidden rounded-xl border border-red-300 bg-red-50 p-3.5 text-xs text-red-900 space-y-1.5"
+          ></div>
+
           <!-- New Version Upload Form (Visible if user has EDIT permission) -->
           <div
             id="new-version-container"
@@ -661,10 +668,10 @@
                 required
                 class="w-full text-xs py-2 px-3 rounded-lg border border-warm-border bg-fawn-surface text-space-indigo focus:bg-white focus:outline-none focus:border-dusk-blue"
               >
-                <option value="1">Level 1 - Unclassified</option>
-                <option value="2">Level 2 - Confidential</option>
-                <option value="3">Level 3 - Secret</option>
-                <option value="4">Level 4 - Top Secret</option>
+                <option value="1">Level 1 - Public</option>
+                <option value="2">Level 2 - Internal</option>
+                <option value="3">Level 3 - Confidential</option>
+                <option value="4">Level 4 - Restricted</option>
               </select>
             </div>
             <div>
@@ -773,7 +780,7 @@
       class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4"
     >
       <div
-        class="bg-surface-card rounded-2xl border border-warm-border shadow-2xl max-w-lg w-full p-6 space-y-4 text-xs"
+        class="bg-surface-card rounded-2xl border border-warm-border shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-4 text-xs custom-scrollbar"
       >
         <div class="flex items-center justify-between border-b border-warm-border/60 pb-3">
           <div class="flex items-center gap-2">
@@ -803,7 +810,7 @@
       >
         <div>DOCUVAULT Digital Locker &bull; Zero-Trust Document Architecture</div>
         <div class="text-[11px] font-mono">
-          Step 10 Vault UI &bull; SHA-256 Storage &bull; Ed25519 Signatures
+          Encrypted Vault &bull; SHA-256 Storage &bull; Ed25519 Signatures
         </div>
       </div>
     </footer>
@@ -817,10 +824,53 @@
       let allWorkspaces = [];
       let allDocTypes = [];
       let currentDocId = null;
+      let currentDocVersions = [];
+      let currentDocSignatures = [];
+      let currentTamperedVersions = {};
+      let tamperedDocsMap = {};
       let searchDebounceTimer = null;
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      async function apiFetch(path, options = {}) {
+        const token = localStorage.getItem('dv_token');
+        const res = await fetch(path, {
+          ...options,
+          headers: {
+            ...(options.headers || {}),
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+        if (res.status === 401) {
+          localStorage.removeItem('dv_token');
+          localStorage.removeItem('dv_user');
+          localStorage.removeItem('dv_org');
+          window.location.replace('/login.html?reason=session_expired');
+        }
+        return res;
+      }
 
       // 1. Initial Session Hydration
       async function loadUserSession() {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('denied') === 'dashboard') {
+          if (window.DocuVaultToast) {
+            DocuVaultToast.warning(
+              'Organisation Admin Dashboard requires MANAGE_ORG permission.',
+              'Admin Access Required',
+            );
+          }
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
         const token = localStorage.getItem('dv_token');
         if (!token) {
           window.location.replace('/login.html');
@@ -911,12 +961,57 @@
             });
           }
 
-          // Load Workspaces, Document Types, and initial documents
-          await Promise.all([loadWorkspaces(), loadDocTypes()]);
+          // Load Workspaces, Document Types, Platform Advisories, and initial documents
+          await Promise.all([loadWorkspaces(), loadDocTypes(), loadPlatformBroadcasts()]);
           await loadDocuments();
           setupDropzoneListeners();
         } catch (err) {
           console.error('Session load error:', err);
+        }
+      }
+
+      async function loadPlatformBroadcasts() {
+        const container = document.getElementById('platform-notices-banner');
+        if (!container) return;
+        try {
+          const res = await fetch('/api/v1/platform/broadcast/active?active=true');
+          if (!res.ok) return;
+          const body = await res.json();
+          const notices = Array.isArray(body?.data) ? body.data : [];
+          if (notices.length === 0) {
+            container.classList.add('hidden');
+            container.innerHTML = '';
+            return;
+          }
+          const esc = (s) =>
+            String(s || '')
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;');
+          container.innerHTML = notices
+            .map((n) => {
+              const cls =
+                n.severity === 'CRITICAL'
+                  ? 'bg-red-50 border-red-200 text-red-900'
+                  : n.severity === 'WARNING'
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-blue-50 border-blue-200 text-blue-900';
+              return `
+                <div class="px-4 py-3 rounded-xl border ${cls} flex items-start justify-between gap-3 text-xs">
+                  <div class="flex items-start gap-2.5">
+                    <span class="material-symbols-outlined text-[18px] mt-0.5">campaign</span>
+                    <div>
+                      <span class="font-bold">[${esc(n.severity)}] ${esc(n.title)}:</span>
+                      <span class="ml-1">${esc(n.message)}</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+          container.classList.remove('hidden');
+        } catch {
+          // Non-critical notice banner
         }
       }
 
@@ -972,7 +1067,7 @@
           allWorkspaces.forEach((w) => {
             const opt = document.createElement('option');
             opt.value = w.id;
-            opt.textContent = `${w.name} (${w.scope})`;
+            opt.textContent = `${w.name} (${w.department_name || w.status || 'OPEN'})`;
             filterSelect.appendChild(opt);
           });
         }
@@ -983,7 +1078,7 @@
             if (w.status === 'OPEN') {
               const opt = document.createElement('option');
               opt.value = w.id;
-              opt.textContent = `${w.name} (${w.scope})`;
+              opt.textContent = `${w.name} (${w.department_name || w.status || 'OPEN'})`;
               uploadSelect.appendChild(opt);
             }
           });
@@ -1085,13 +1180,13 @@
       function getClassificationName(level) {
         switch (Number(level)) {
           case 4:
-            return 'Top Secret';
+            return 'Restricted';
           case 3:
-            return 'Secret';
-          case 2:
             return 'Confidential';
+          case 2:
+            return 'Internal';
           default:
-            return 'Unclassified';
+            return 'Public';
         }
       }
 
@@ -1104,51 +1199,149 @@
         const updatedDate = new Date(
           doc.latestVersion?.uploadedAt || doc.updatedAt || doc.createdAt,
         ).toLocaleDateString();
+        const apiTamperedNos = Array.isArray(doc.tamperedVersionNos)
+          ? doc.tamperedVersionNos.map(Number)
+          : [];
+        const localTamperedNos = Array.isArray(tamperedDocsMap[doc.id])
+          ? tamperedDocsMap[doc.id].map((t) => Number(t.versionNo)).filter(Boolean)
+          : [];
+        const tamperedNos = [...new Set([...apiTamperedNos, ...localTamperedNos])].sort(
+          (a, b) => a - b,
+        );
+        const isTampered = doc.integrityStatus === 'TAMPERED' || Boolean(tamperedDocsMap[doc.id]);
+        if (doc.integrityStatus === 'TAMPERED' && !tamperedDocsMap[doc.id]) {
+          tamperedDocsMap[doc.id] = tamperedNos.map((n) => ({ versionNo: n }));
+        }
+
+        const latestIsTampered =
+          tamperedNos.length === 0 ? isTampered : tamperedNos.includes(Number(versionNo));
+        const tamperedVersionsLabel =
+          tamperedNos.length > 0 ? tamperedNos.map((n) => `v${n}`).join(', ') : `v${versionNo}`;
+        const subtlePillHtml = isTampered
+          ? `<span
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold ${
+                latestIsTampered
+                  ? 'bg-red-50 text-red-700 border border-red-200'
+                  : 'bg-amber-50 text-amber-800 border border-amber-200'
+              }"
+              title="Integrity issue detected on ${escapeHtml(tamperedVersionsLabel)}. Open Inspect & Versions for full details."
+            >
+              <span class="material-symbols-outlined text-[11px]">warning</span>
+              <span>${latestIsTampered ? `Tampered • ${escapeHtml(tamperedVersionsLabel)}` : `${escapeHtml(tamperedVersionsLabel)} tampered`}</span>
+            </span>`
+          : '';
 
         return `
-          <div class="bg-surface-card rounded-2xl border border-warm-border p-5 shadow-xs hover:border-fawn/60 transition-all flex flex-col justify-between space-y-4 group">
+          <div class="bg-surface-card rounded-2xl border ${isTampered ? 'border-warm-border border-l-4 border-l-red-400 hover:border-fawn/60' : 'border-warm-border hover:border-fawn/60'} p-5 shadow-xs transition-all flex flex-col justify-between space-y-4 group">
             <div class="space-y-2">
               <div class="flex items-start justify-between gap-2">
-                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${classColor}">
-                  Level ${classification} • ${className}
-                </span>
-                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-fawn-subtle text-space-indigo border border-warm-border/80">
-                  v${versionNo}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${classColor}">
+                    Level ${escapeHtml(classification)} • ${escapeHtml(className)}
+                  </span>
+                  ${subtlePillHtml}
+                </div>
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-fawn-subtle text-space-indigo border border-warm-border/80 shrink-0">
+                  v${escapeHtml(versionNo)}
                 </span>
               </div>
-              <h3 class="font-bold text-sm text-space-indigo leading-snug line-clamp-2 group-hover:text-dusk-blue transition-colors" title="${doc.title}">
-                ${doc.title}
+              <h3 class="font-bold text-sm text-space-indigo leading-snug line-clamp-2 group-hover:text-dusk-blue transition-colors" title="${escapeHtml(doc.title)}">
+                ${escapeHtml(doc.title)}
               </h3>
               <p class="text-xs text-text-muted line-clamp-2">
-                ${doc.description || 'No description provided.'}
+                ${escapeHtml(doc.description || 'No description provided.')}
               </p>
             </div>
 
             <div class="pt-3 border-t border-warm-border/60 flex items-center justify-between text-xs text-text-muted">
               <span class="inline-flex items-center gap-1 truncate max-w-[150px]">
                 <span class="material-symbols-outlined text-[14px] text-fawn">folder</span>
-                <span class="truncate">${workspaceName}</span>
+                <span class="truncate">${escapeHtml(workspaceName)}</span>
               </span>
-              <span class="text-[11px]">${updatedDate}</span>
+              <span class="text-[11px]">${escapeHtml(updatedDate)}</span>
             </div>
 
             <div class="flex items-center gap-2 pt-1">
               <button
-                onclick="openDocumentDetails('${doc.id}')"
+                onclick="openDocumentDetails('${escapeHtml(doc.id)}')"
                 class="flex-1 py-2 px-3 rounded-lg bg-space-indigo hover:bg-space-indigo-hover text-white text-xs font-semibold transition-colors text-center cursor-pointer shadow-xs"
               >
-                Inspect & Versions
+                Inspect &amp; Versions
               </button>
               <button
-                onclick="downloadVersion('${doc.id}', ${versionNo})"
+                onclick="downloadVersion('${escapeHtml(doc.id)}', ${Number(versionNo)})"
                 class="p-2 rounded-lg border border-warm-border hover:bg-fawn-subtle text-space-indigo hover:border-fawn transition-colors cursor-pointer"
-                title="Download verified version ${versionNo}"
+                title="Download verified version ${escapeHtml(versionNo)}"
               >
                 <span class="material-symbols-outlined text-[18px]">download</span>
               </button>
             </div>
           </div>
         `;
+      }
+
+      function updateModalIntegrityDisplay(tamperedList = []) {
+        const badge = document.getElementById('modal-doc-integrity-badge');
+        const alertBox = document.getElementById('modal-tamper-alert');
+        const isTampered = Array.isArray(tamperedList) && tamperedList.length > 0;
+        const totalVersions = currentDocVersions.length || 1;
+        const latestVNo =
+          currentDocVersions.length > 0
+            ? Math.max(...currentDocVersions.map((v) => Number(v.versionNo || 0)))
+            : 1;
+        const tamperedNos = isTampered ? tamperedList.map((t) => Number(t.versionNo)) : [];
+        const latestCleanWithOlderTamper =
+          isTampered && totalVersions > 1 && !tamperedNos.includes(latestVNo);
+
+        if (badge) {
+          if (!isTampered) {
+            badge.textContent = 'VERIFIED';
+            badge.className = 'font-bold text-emerald-700 text-xs mt-0.5 block';
+          } else {
+            const labels = tamperedNos.map((n) => `v${n}`).join(', ');
+            badge.textContent = `${labels} TAMPERED`;
+            badge.className = 'font-bold text-red-700 text-xs mt-0.5 block';
+          }
+        }
+
+        if (alertBox) {
+          if (!isTampered) {
+            alertBox.classList.add('hidden');
+            alertBox.innerHTML = '';
+          } else {
+            alertBox.classList.remove('hidden');
+            const summaryLine = latestCleanWithOlderTamper
+              ? `Latest version v${latestVNo} is clean, while historical version(s) ${tamperedNos.map((n) => `v${n}`).join(', ')} failed SHA-256 verification:`
+              : 'TAMPERING DETECTED: Stored file integrity mismatch';
+            alertBox.innerHTML = `
+              <div class="flex items-center gap-2 font-bold text-red-800">
+                <span class="material-symbols-outlined text-[18px]">gpp_bad</span>
+                <span>${escapeHtml(summaryLine)}</span>
+              </div>
+              </div>
+              <ul class="space-y-1 pl-1">
+                ${tamperedList
+                  .map((t) => {
+                    const matchedV = currentDocVersions.find(
+                      (v) => Number(v.versionNo) === Number(t.versionNo),
+                    );
+                    const fName = t.fileName || matchedV?.fileName || 'unknown file';
+                    const reason =
+                      t.status === 'MISSING'
+                        ? 'Missing from storage'
+                        : 'Modified outside DocuVault (SHA-256 mismatch)';
+                    return `<li class="font-mono text-[11px] bg-white/80 border border-red-200 rounded-lg px-2.5 py-1.5">
+                      <span class="font-bold text-red-800">Version ${escapeHtml(t.versionNo)} • ${escapeHtml(fName)}</span>
+                      <span class="block text-red-700">${escapeHtml(reason)}</span>
+                      ${t.expectedHash ? `<span class="block text-[10px] text-text-muted truncate">Expected: ${escapeHtml(t.expectedHash)}</span>` : ''}
+                      ${t.actualHash ? `<span class="block text-[10px] text-red-700 truncate">Actual: ${escapeHtml(t.actualHash)}</span>` : ''}
+                    </li>`;
+                  })
+                  .join('')}
+              </ul>
+            `;
+          }
+        }
       }
 
       // 6. Open Document Details Modal
@@ -1172,6 +1365,20 @@
           const doc = payload.document || payload;
           const versions = payload.versions || doc.versions || [];
           const signatures = payload.signatures || doc.signatures || [];
+          const tamperedList = Array.isArray(doc.tamperedVersions) ? doc.tamperedVersions : [];
+
+          currentDocVersions = versions;
+          currentDocSignatures = signatures;
+          currentTamperedVersions = {};
+          tamperedList.forEach((t) => {
+            currentTamperedVersions[Number(t.versionNo)] = t;
+          });
+
+          if (doc.integrityStatus === 'TAMPERED' || tamperedList.length > 0) {
+            tamperedDocsMap[docId] = tamperedList;
+          } else {
+            delete tamperedDocsMap[docId];
+          }
 
           const classification = doc.classification ?? doc.classificationLevel ?? 1;
           const workspaceName = doc.workspace?.name || doc.workspaceName || 'Workspace';
@@ -1187,6 +1394,8 @@
           document.getElementById('modal-doc-version-count').textContent =
             `${versions.length} Version(s)`;
 
+          updateModalIntegrityDisplay(tamperedList);
+
           // Render versions list
           renderVersionsList(versions, signatures);
 
@@ -1199,6 +1408,9 @@
       function closeDetailsModal() {
         document.getElementById('document-details-modal').classList.add('hidden');
         currentDocId = null;
+        currentDocVersions = [];
+        currentDocSignatures = [];
+        currentTamperedVersions = {};
       }
 
       function renderVersionsList(versions, signatures) {
@@ -1216,26 +1428,35 @@
             const vSigs = signatures.filter((s) => s.versionNo === v.versionNo);
             const sizeKb = (v.sizeBytes / 1024).toFixed(1);
             const uploadDate = new Date(v.uploadedAt).toLocaleString();
+            const tamperInfo = currentTamperedVersions[Number(v.versionNo)] || null;
+            const isTampered = Boolean(tamperInfo);
 
             return `
-            <div class="p-3.5 rounded-xl border border-warm-border bg-fawn-surface space-y-2.5">
+            <div class="p-3.5 rounded-xl border ${isTampered ? 'border-red-300 bg-red-50/60' : 'border-warm-border bg-fawn-surface'} space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <div class="flex items-center gap-2">
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-space-indigo text-white">
-                      Version ${v.versionNo}
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isTampered ? 'bg-red-700 text-white' : 'bg-space-indigo text-white'}">
+                      Version ${escapeHtml(v.versionNo)}
                     </span>
-                    <span class="text-xs font-bold text-space-indigo">${v.fileName}</span>
-                    <span class="text-[10px] text-text-muted">(${sizeKb} KB)</span>
+                    <span class="text-xs font-bold text-space-indigo">${escapeHtml(v.fileName)}</span>
+                    <span class="text-[10px] text-text-muted">(${escapeHtml(sizeKb)} KB)</span>
+                    ${
+                      isTampered
+                        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-800 border border-red-300">
+                            ${tamperInfo.status === 'MISSING' ? 'MISSING FROM STORAGE' : 'TAMPERED (MODIFIED OUTSIDE)'}
+                          </span>`
+                        : ''
+                    }
                   </div>
-                  <p class="text-[11px] text-text-muted mt-0.5">${uploadDate} • ${v.changeNote || 'Initial upload'}</p>
+                  <p class="text-[11px] text-text-muted mt-0.5">${escapeHtml(uploadDate)} • ${escapeHtml(v.changeNote || 'Initial upload')}</p>
                 </div>
 
                 <div class="flex items-center gap-2">
                   ${
                     canSign
                       ? `<button
-                          onclick="signDocumentVersion('${currentDocId}', ${v.versionNo})"
+                          onclick="signDocumentVersion('${escapeHtml(currentDocId)}', ${Number(v.versionNo)})"
                           class="px-2.5 py-1 rounded bg-fawn hover:bg-fawn-hover text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
                         >
                           Sign
@@ -1243,7 +1464,7 @@
                       : ''
                   }
                   <button
-                    onclick="downloadVersion('${currentDocId}', ${v.versionNo})"
+                    onclick="downloadVersion('${escapeHtml(currentDocId)}', ${Number(v.versionNo)})"
                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-space-indigo hover:bg-space-indigo-hover text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
                   >
                     <span class="material-symbols-outlined text-[14px]">download</span>
@@ -1253,10 +1474,14 @@
               </div>
 
               <!-- SHA-256 Digest Badge -->
-              <div class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-warm-border text-[10px] font-mono text-text-muted">
+              <div class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border ${isTampered ? 'border-red-300' : 'border-warm-border'} text-[10px] font-mono text-text-muted">
                 <span class="font-bold text-space-indigo uppercase">SHA-256:</span>
-                <span class="truncate flex-1" title="${v.sha256}">${v.sha256}</span>
-                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Tamper-Proof</span>
+                <span class="truncate flex-1" title="${escapeHtml(v.sha256)}">${escapeHtml(v.sha256)}</span>
+                ${
+                  isTampered
+                    ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-red-100 text-red-800 border border-red-300">${escapeHtml(tamperInfo.status || 'TAMPERED')}</span>`
+                    : `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Tamper-Evident</span>`
+                }
               </div>
 
               <!-- Signatures Row -->
@@ -1269,7 +1494,7 @@
                           (s) => `
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-dusk-blue-light text-dusk-blue border border-dusk-blue/20">
                           <span class="material-symbols-outlined text-[12px]">verified</span>
-                          <span>${s.signer?.fullName || s.signerName || 'Signer'} (${new Date(s.signedAt).toLocaleDateString()})</span>
+                          <span>${escapeHtml(s.signer?.fullName || s.signerName || 'Signer')} (${escapeHtml(new Date(s.signedAt).toLocaleDateString())})</span>
                         </span>
                       `,
                         )
@@ -1296,6 +1521,20 @@
           // Check for tamper detection (409 Conflict)
           if (res.status === 409) {
             const err = await res.json().catch(() => ({}));
+            const existing = Array.isArray(tamperedDocsMap[docId]) ? tamperedDocsMap[docId] : [];
+            if (!existing.some((t) => Number(t.versionNo) === Number(versionNo))) {
+              existing.push({ versionNo: Number(versionNo), status: 'TAMPERED' });
+            }
+            tamperedDocsMap[docId] = existing;
+            if (currentDocId === docId) {
+              currentTamperedVersions[Number(versionNo)] = {
+                versionNo: Number(versionNo),
+                status: 'TAMPERED',
+              };
+              updateModalIntegrityDisplay(Object.values(currentTamperedVersions));
+              renderVersionsList(currentDocVersions, currentDocSignatures);
+            }
+            loadDocuments(document.getElementById('vault-search-input')?.value || '');
             DocuVaultToast.error(
               'TAMPER DETECTED: Stored file SHA-256 hash does not match immutable ledger! Download aborted.',
               'INTEGRITY FAILURE',
@@ -1347,10 +1586,23 @@
           });
 
           if (res.status === 409) {
-            DocuVaultToast.warning(
-              'You have already signed this document version.',
-              'Duplicate Signature',
-            );
+            const err = await res.json().catch(() => ({}));
+            if (err?.error?.code === 'INTEGRITY_FAILURE') {
+              DocuVaultToast.error(
+                err.error.message || 'Stored file failed SHA-256 integrity check; signing blocked.',
+                'INTEGRITY FAILURE',
+              );
+            } else if (err?.error?.code === 'WORKSPACE_CLOSED') {
+              DocuVaultToast.warning(
+                err.error.message || 'Workspace is closed or archived.',
+                'Workspace Closed',
+              );
+            } else {
+              DocuVaultToast.warning(
+                'You have already signed this document version.',
+                'Duplicate Signature',
+              );
+            }
             return;
           }
 
@@ -1381,14 +1633,48 @@
             headers: { Authorization: `Bearer ${token}` },
           });
 
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            DocuVaultToast.error(err.error?.message || 'Verification failed.', 'Error');
+            return;
+          }
+
           const body = await res.json();
+          const versions = Array.isArray(body.data?.versions) ? body.data.versions : [];
+          const failed = versions
+            .filter((v) => !v.verified)
+            .map((v) => ({
+              versionNo: Number(v.versionNo),
+              fileName: v.fileName,
+              status: v.status || 'TAMPERED',
+              expectedHash: v.sha256,
+              actualHash: v.actualHash || null,
+            }));
+
+          currentTamperedVersions = {};
+          failed.forEach((f) => {
+            currentTamperedVersions[f.versionNo] = f;
+          });
+
           if (body.data?.allVerified) {
+            delete tamperedDocsMap[currentDocId];
+            updateModalIntegrityDisplay([]);
+            renderVersionsList(currentDocVersions, currentDocSignatures);
+            loadDocuments(document.getElementById('vault-search-input')?.value || '');
             DocuVaultToast.success(
               'All versions passed SHA-256 verification. Zero tampering detected.',
               'Integrity Verified',
             );
           } else {
-            DocuVaultToast.error('TAMPERING DETECTED on one or more versions!', 'Integrity Alert');
+            tamperedDocsMap[currentDocId] = failed;
+            updateModalIntegrityDisplay(failed);
+            renderVersionsList(currentDocVersions, currentDocSignatures);
+            loadDocuments(document.getElementById('vault-search-input')?.value || '');
+            const names = failed.map((f) => `v${f.versionNo} (${f.fileName})`).join(', ');
+            DocuVaultToast.error(
+              `TAMPERING DETECTED in ${names || 'one or more versions'}!`,
+              'Integrity Alert',
+            );
           }
         } catch (e) {
           DocuVaultToast.error('Verification failed.', 'Error');
@@ -1564,12 +1850,31 @@
       }
 
       // 12. Create Workspace Handlers
-      function openWorkspaceModal() {
+      async function openWorkspaceModal() {
         const deptSelect = document.getElementById('ws-dept-select');
         if (deptSelect && currentSession?.department) {
-          deptSelect.innerHTML = `<option value="${currentSession.department.id}">${currentSession.department.name || 'Department'}</option>`;
+          deptSelect.innerHTML = `<option value="${escapeHtml(currentSession.department.id)}">${escapeHtml(currentSession.department.name || 'Department')}</option>`;
         }
         document.getElementById('create-workspace-modal').classList.remove('hidden');
+
+        if (deptSelect && currentSession?.permissions?.includes('MANAGE_ORG')) {
+          try {
+            const res = await apiFetch('/api/v1/departments');
+            if (res.ok) {
+              const body = await res.json();
+              if (Array.isArray(body?.data) && body.data.length > 0) {
+                deptSelect.innerHTML = body.data
+                  .map(
+                    (d) =>
+                      `<option value="${escapeHtml(d.id)}" ${d.id === currentSession?.department?.id ? 'selected' : ''}>${escapeHtml(d.code)} - ${escapeHtml(d.name)}</option>`,
+                  )
+                  .join('');
+              }
+            }
+          } catch {
+            // Keep default department option
+          }
+        }
       }
 
       function closeWorkspaceModal() {
@@ -1639,20 +1944,25 @@
                   ? 'text-emerald-800 bg-emerald-50 border border-emerald-200'
                   : 'text-red-800 bg-red-50 border border-red-200';
               const time = new Date(log.createdAt).toLocaleString();
+              const actorDisplay =
+                log.actorName ||
+                log.actorEmail ||
+                (log.actorId ? log.actorId.slice(0, 8) + '...' : 'System');
+              const hashVal = log.hash || log.chainHash || '';
               return `
               <tr class="hover:bg-fawn-surface/50 transition-colors">
-                <td class="px-4 py-2.5 font-mono font-bold text-space-indigo">#${log.seq}</td>
-                <td class="px-4 py-2.5 text-text-muted whitespace-nowrap">${time}</td>
-                <td class="px-4 py-2.5 font-bold text-space-indigo">${log.action}</td>
+                <td class="px-4 py-2.5 font-mono font-bold text-space-indigo">#${escapeHtml(log.seq)}</td>
+                <td class="px-4 py-2.5 text-text-muted whitespace-nowrap">${escapeHtml(time)}</td>
+                <td class="px-4 py-2.5 font-bold text-space-indigo">${escapeHtml(log.action)}</td>
                 <td class="px-4 py-2.5">
                   <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${outcomeColor}">
-                    ${log.outcome}
+                    ${escapeHtml(log.outcome)}
                   </span>
                 </td>
-                <td class="px-4 py-2.5 text-text-muted">${log.entityType || '-'}</td>
-                <td class="px-4 py-2.5 text-text-muted truncate max-w-[120px]" title="${log.actorId || 'System'}">${log.actorId ? log.actorId.slice(0, 8) + '...' : 'System'}</td>
-                <td class="px-4 py-2.5 font-mono text-[10px] text-text-muted truncate max-w-[150px]" title="${log.chainHash || '-'}">
-                  ${log.chainHash ? log.chainHash.slice(0, 16) + '...' : '-'}
+                <td class="px-4 py-2.5 text-text-muted">${escapeHtml(log.entityType || '-')}</td>
+                <td class="px-4 py-2.5 text-text-muted truncate max-w-[140px]" title="${escapeHtml(log.actorEmail || log.actorId || 'System')}">${escapeHtml(actorDisplay)}</td>
+                <td class="px-4 py-2.5 font-mono text-[10px] text-text-muted truncate max-w-[150px]" title="${escapeHtml(hashVal || '-')}">
+                  ${escapeHtml(hashVal ? hashVal.slice(0, 16) + '...' : '-')}
                 </td>
               </tr>
             `;
@@ -1673,20 +1983,29 @@
             headers: { Authorization: `Bearer ${token}` },
           });
 
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            DocuVaultToast.error(
+              err.error?.message || 'Unable to verify audit chain.',
+              'Verification Error',
+            );
+            return;
+          }
+
           const body = await res.json();
-          if (body.data?.valid) {
+          const data = body.data || {};
+          const isChainValid = Boolean(data.verified ?? data.valid);
+          if (isChainValid) {
             DocuVaultToast.success(
-              `Chain valid: ${body.data.count || 0} entries checked with zero breaks.`,
+              `Chain valid: ${data.count || 0} entries checked with zero breaks.`,
               'Chain Verified',
             );
             document.getElementById('chain-badge').textContent = 'Chain Verified';
             document.getElementById('chain-badge').className =
               'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
           } else {
-            DocuVaultToast.error(
-              `Chain broken at seq ${body.data?.brokenAtSeq}!`,
-              'Tamper Detected',
-            );
+            const brokenAt = data.brokenSeq ?? data.brokenAtSeq ?? 'unknown';
+            DocuVaultToast.error(`Chain broken at seq ${brokenAt}!`, 'Tamper Detected');
             document.getElementById('chain-badge').textContent = 'Chain Compromised';
             document.getElementById('chain-badge').className =
               'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300';
@@ -1694,6 +2013,12 @@
         } catch (e) {
           DocuVaultToast.error('Verification failed.', 'Error');
         }
+      }
+
+      async function inspectTamperedFromBatch(docId) {
+        document.getElementById('batch-verify-modal')?.classList.add('hidden');
+        switchView('docs');
+        await openDocumentDetails(docId);
       }
 
       async function verifyAllOrgFiles() {
@@ -1706,10 +2031,74 @@
             headers: { Authorization: `Bearer ${token}` },
           });
 
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            DocuVaultToast.error(err.error?.message || 'Batch verification failed.', 'Error');
+            return;
+          }
+
           const body = await res.json();
           const data = body.data || {};
+          const tamperedList = Array.isArray(data.tamperedVersions) ? data.tamperedVersions : [];
+
+          tamperedDocsMap = {};
+          tamperedList.forEach((t) => {
+            if (!tamperedDocsMap[t.documentId]) tamperedDocsMap[t.documentId] = [];
+            tamperedDocsMap[t.documentId].push(t);
+          });
+
+          loadDocuments(document.getElementById('vault-search-input')?.value || '');
+
           const modal = document.getElementById('batch-verify-modal');
           const results = document.getElementById('batch-verify-results');
+
+          const tamperedDetailsHtml =
+            tamperedList.length > 0
+              ? `
+                <div class="space-y-2 pt-1">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-red-800 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px]">warning</span>
+                    <span>Tampered Files Found (${tamperedList.length})</span>
+                  </div>
+                  <div class="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                    ${tamperedList
+                      .map(
+                        (t) => `
+                        <div class="p-3 rounded-xl border border-red-200 bg-red-50/70 space-y-1">
+                          <div class="flex items-start justify-between gap-2">
+                            <div>
+                              <p class="font-bold text-space-indigo text-xs">
+                                ${escapeHtml(t.documentTitle || 'Untitled Document')}
+                              </p>
+                              <p class="text-[11px] text-red-800 font-semibold">
+                                Version ${escapeHtml(t.versionNo)} &bull; ${escapeHtml(t.fileName)}
+                              </p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800 border border-red-300 shrink-0">
+                              ${t.status === 'MISSING' ? 'MISSING' : 'TAMPERED'}
+                            </span>
+                          </div>
+                          <div class="font-mono text-[10px] text-text-muted space-y-0.5 bg-white/80 rounded-lg p-2 border border-red-100">
+                            ${t.expectedHash ? `<div class="truncate">Expected: ${escapeHtml(t.expectedHash)}</div>` : ''}
+                            ${t.actualHash ? `<div class="truncate text-red-700">Actual:   ${escapeHtml(t.actualHash)}</div>` : ''}
+                          </div>
+                          <div class="pt-1 text-right">
+                            <button
+                              type="button"
+                              onclick="inspectTamperedFromBatch('${escapeHtml(t.documentId)}')"
+                              class="px-2.5 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                            >
+                              Inspect File
+                            </button>
+                          </div>
+                        </div>
+                      `,
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+              : '';
 
           results.innerHTML = `
             <div class="grid grid-cols-3 gap-2.5 text-center">
@@ -1729,14 +2118,19 @@
             <div class="p-3 rounded-xl ${data.allVerified ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'} font-bold text-center">
               ${data.allVerified ? 'All storage files match immutable database SHA-256 ledger.' : 'Tampered files detected in storage! Audit review required.'}
             </div>
+            ${tamperedDetailsHtml}
           `;
 
           modal.classList.remove('hidden');
           if (data.allVerified) {
             DocuVaultToast.success('Batch storage verification clean.', 'Verified');
           } else {
+            const fileSummary = tamperedList
+              .slice(0, 3)
+              .map((t) => `${t.fileName} (v${t.versionNo})`)
+              .join(', ');
             DocuVaultToast.error(
-              `${data.tamperedCount} tampered files detected!`,
+              `${data.tamperedCount} tampered file(s) detected: ${fileSummary}`,
               'Integrity Failure',
             );
           }
@@ -1745,7 +2139,16 @@
         }
       }
 
-      function handleLogout() {
+      async function handleLogout() {
+        const token = localStorage.getItem('dv_token');
+        if (token) {
+          await fetch('/api/v1/auth/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            keepalive: true,
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => {});
+        }
         localStorage.removeItem('dv_token');
         localStorage.removeItem('dv_user');
         localStorage.removeItem('dv_org');

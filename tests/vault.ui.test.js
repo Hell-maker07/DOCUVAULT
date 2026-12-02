@@ -5,6 +5,7 @@ import { closePool } from '../src/config/db.js';
 describe('Step 10: Vault UI, Document Upload Form & Audit Log Viewer (Sakshi)', () => {
   let app;
   let adminToken;
+  let adminCookie;
   let employeeToken;
   let deptId;
   let posStaffId;
@@ -32,6 +33,7 @@ describe('Step 10: Vault UI, Document Upload Form & Audit Log Viewer (Sakshi)', 
     });
     expect(resOrg.status).toBe(201);
     adminToken = resOrg.body.data.accessToken;
+    adminCookie = resOrg.headers['set-cookie'];
 
     const meRes = await request(app)
       .get('/api/v1/auth/me')
@@ -112,18 +114,18 @@ describe('Step 10: Vault UI, Document Upload Form & Audit Log Viewer (Sakshi)', 
   });
 
   describe('Vault UI Web Client Structure (public/home.html)', () => {
-    it('serves home.html with status 200 on /home and /vault endpoints', async () => {
-      const resHome = await request(app).get('/home');
+    it('serves home.html with status 200 on /home and /vault endpoints when signed in', async () => {
+      const resHome = await request(app).get('/home').set('Cookie', adminCookie);
       expect(resHome.status).toBe(200);
       expect(resHome.headers['content-type']).toMatch(/text\/html/);
 
-      const resVault = await request(app).get('/vault');
+      const resVault = await request(app).get('/vault').set('Cookie', adminCookie);
       expect(resVault.status).toBe(200);
       expect(resVault.headers['content-type']).toMatch(/text\/html/);
     });
 
     it('contains all Step 10 core Vault UI components and layout containers', async () => {
-      const res = await request(app).get('/home.html');
+      const res = await request(app).get('/home.html').set('Cookie', adminCookie);
       const html = res.text;
 
       // Vault Explorer & Document Grid
@@ -155,7 +157,7 @@ describe('Step 10: Vault UI, Document Upload Form & Audit Log Viewer (Sakshi)', 
     });
 
     it('implements official brand color palette in Tailwind styling', async () => {
-      const res = await request(app).get('/home.html');
+      const res = await request(app).get('/home.html').set('Cookie', adminCookie);
       const html = res.text;
 
       expect(html).toContain('#B59778'); // Soft Fawn
@@ -167,7 +169,7 @@ describe('Step 10: Vault UI, Document Upload Form & Audit Log Viewer (Sakshi)', 
     });
 
     it('embeds client-side handlers for verified download, upload, and tamper detection', async () => {
-      const res = await request(app).get('/home.html');
+      const res = await request(app).get('/home.html').set('Cookie', adminCookie);
       const html = res.text;
 
       // Core client JavaScript functions

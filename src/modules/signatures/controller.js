@@ -45,7 +45,7 @@ export async function getSignaturesHandler(req, res) {
  */
 export async function verifySignatureByIdHandler(req, res) {
   const signatureId = req.params.id;
-  const result = await verifySignatureById(signatureId);
+  const result = await verifySignatureById(signatureId, req.user);
 
   return ok(res, result, 'Signature verification completed');
 }
@@ -54,11 +54,11 @@ export async function verifySignatureByIdHandler(req, res) {
  * Handles fetching latest versions with zero signatures (GET /signatures/stats/unsigned-latest - DE-05 Q06).
  */
 export async function getUnsignedLatestHandler(req, res) {
-  const orgId = req.policyUser?.orgId || req.user?.orgId;
-  if (!orgId) {
+  const user = req.policyUser;
+  if (!user || !user.orgId) {
     throw new AppError('Organisation context missing', 400, 'VALIDATION_ERROR');
   }
 
-  const result = await getUnsignedLatest(orgId);
+  const result = await getUnsignedLatest(user);
   return ok(res, result, 'Unsigned latest versions (DE-05 Q06)');
 }

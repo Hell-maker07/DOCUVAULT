@@ -4,6 +4,7 @@ import { authenticate } from '../../middlewares/auth.js';
 import { requirePermission, authorizeWorkspace } from '../../middlewares/authorize.js';
 import { fileUpload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
+import { heavyOpRateLimiter } from '../../middlewares/rateLimit.js';
 import {
   createWorkspaceSchema,
   updateWorkspaceStatusSchema,
@@ -65,6 +66,7 @@ router.post(
 router.post(
   '/:id/documents',
   authenticate,
+  heavyOpRateLimiter,
   fileUpload({ fieldName: 'file', required: true }),
   validate(uploadDocumentBodySchema, 'body'),
   authorizeWorkspace('UPLOAD'),

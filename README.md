@@ -19,27 +19,27 @@ department and clearance level** allow it. Access is **denied by default**, ever
 
 Built step by step, alternating between members. Each step is committed as soon as it works.
 
-| #   | Owner      | Step                                                   | Status     |
-| --- | ---------- | ------------------------------------------------------ | ---------- |
-| 1   | Saubhagya  | Express project + identity SQL schema                  | ✅ Done    |
-| 2   | Sakshi     | Vault SQL schema + immutability triggers               | ✅ Done    |
-| 3   | Saubhagya  | Registration & login API (JWT, bcrypt)                 | ✅ Done    |
-| 4   | Sakshi     | File storage connection, multer, SHA-256 utility       | ✅ Done    |
-| 5   | Saubhagya  | RBAC access middleware (clearance, scope, permissions) | ✅ Done    |
-| 6   | Sakshi     | Audit hash-chain logic                                 | ✅ Done    |
-| 7   | Saubhagya  | Ed25519 signatures (+ `signatures` table migration)    | ✅ Done    |
-| 8   | Sakshi     | Document upload and verified download APIs             | ✅ Done    |
-| 9   | Saubhagya  | React frontend: Auth UI + Admin dashboard              | ✅ Done    |
-| 10  | Sakshi     | React / Web Vault UI, upload form, audit viewer        | ✅ Done    |
-| 11  | Unassigned | Platform Super Admin Dashboard                         | 📋 Planned |
+| #   | Owner     | Step                                                   | Status  |
+| --- | --------- | ------------------------------------------------------ | ------- |
+| 1   | Saubhagya | Express project + identity SQL schema                  | ✅ Done |
+| 2   | Sakshi    | Vault SQL schema + immutability triggers               | ✅ Done |
+| 3   | Saubhagya | Registration & login API (JWT, bcrypt)                 | ✅ Done |
+| 4   | Sakshi    | File storage connection, multer, SHA-256 utility       | ✅ Done |
+| 5   | Saubhagya | RBAC access middleware (clearance, scope, permissions) | ✅ Done |
+| 6   | Sakshi    | Audit hash-chain logic                                 | ✅ Done |
+| 7   | Saubhagya | Ed25519 signatures (+ `signatures` table migration)    | ✅ Done |
+| 8   | Sakshi    | Document upload and verified download APIs             | ✅ Done |
+| 9   | Saubhagya | React frontend: Auth UI + Admin dashboard              | ✅ Done |
+| 10  | Sakshi    | React / Web Vault UI, upload form, audit viewer        | ✅ Done |
+| 11  | Team      | Platform Super Admin Dashboard                         | ✅ Done |
 
-> **Note on Step 11:** Step 11 is an additional standalone platform phase planned after Steps 9 and 10. It is currently unassigned, separate from the responsibilities of Member 1 and Member 2, and represents a planned specification rather than existing functionality.
+> **Note on Step 11:** Step 11 delivers the standalone Platform Super Admin Console (`src/modules/platform/`, `public/super-admin.html`) alongside production route hardening (`SUPER_ADMIN_PATH`) and operator lifecycle management.
 
 ## Tech stack
 
 Node.js 20+, Express 4, PostgreSQL (Neon in production), `pg` with plain SQL migrations,
 `zod` validation, `helmet`, `cors`, `express-rate-limit`; Node `crypto` for SHA-256, Ed25519 and
-AES-256-GCM; Jest + Supertest; React + Vite (later steps). File storage is finalized in Step 4: the execution plan names OpenStack Swift, while the master architecture document names Supabase Storage, so the team must reconcile that choice before integrating storage.
+AES-256-GCM; Jest + Supertest; Tailwind CSS web UI (`public/`). Storage supports `local` (dev/test), `supabase`, and `swift` drivers (`STORAGE_DRIVER=supabase` or `swift` required in `NODE_ENV=production`). Ready for single-service Render deployment via [`render.yaml`](render.yaml) or [`Dockerfile`](Dockerfile).
 
 ## Getting started
 
@@ -276,31 +276,35 @@ Step 10 implements the full document vault client interface, verified file intak
 ### Platform Super Admin Dashboard (Step 11 — Delivered)
 
 > **Status:** ✅ Done  
-> **Route:** `/super-admin` (also available via `/platform` and `/superadmin`)  
+> **Route:** Private `SUPER_ADMIN_PATH` in production (`/super-admin`, `/platform`, `/superadmin` return `404` when `NODE_ENV=production` or `SUPER_ADMIN_PATH` is set)  
 > **Documentation:** Master specification documented in [`docs/STEP11-PLAN.md`](docs/STEP11-PLAN.md)  
-> **Default Root Credentials:** `superadmin@docuvault.platform` / `SuperAdminPass123!`
+> **Access:** Managed in `platform_admins` (never hardcoded in source or HTML)
 
 Step 11 delivers a dedicated, standalone **Platform Super Admin Console** for operators governing the overarching DocuVault multi-tenant infrastructure:
 
-- **Strict Boundary Isolation & Separate Site Experience:**
-  - Built as an independent command-center web portal (`public/super-admin.html`) with a dark cyber-infrastructure visual identity (`#070A12`, `#0F172A`, `#1E293B`, `#06B6D4`, `#10B981`) completely separate from the tenant branding.
-  - Dedicated authentication gateway (`POST /api/v1/platform/auth/login`) issuing JWT tokens scoped with `scope: 'PLATFORM'`.
+- **Strict Boundary Isolation & Private Route Hardening:**
+  - Built as an independent command-center web portal (`public/super-admin.html`) with a dark cyber-infrastructure visual identity (`#070A12`, `#0F172A`, `#1E293B`, `#06B6D4`, `#10B981`) completely separate from tenant branding.
+  - Protected tenant UI routes (`/home`, `/vault`, `/home.html`, `/dashboard`, `/dashboard.html`, `/admin`) verify the server-issued `HttpOnly` `dv_session` cookie (and `MANAGE_ORG` for dashboard routes) before serving any HTML.
+  - Super Admin web portal routes return `404` by default in `NODE_ENV=production` unless configured behind a private secret `SUPER_ADMIN_PATH` environment variable.
+  - Dedicated authentication gateway (`POST /api/v1/platform/auth/login`) issuing JWT tokens scoped with `scope: 'PLATFORM'`, plus `POST /api/v1/platform/auth/change-password` and operator management (`/api/v1/platform/operators`).
   - Standard tenant tokens are strictly rejected on platform endpoints with `403 FORBIDDEN`.
   - Super admin tokens cannot be used to read or modify tenant documents without authorization.
   - Separate localStorage session (`docuvault_platform_token`) preventing session collisions with tenant accounts.
 - **Tenancy Lifecycle Management & Real-Time Enforcement:**
   - Searchable, filterable Organisation Registry (`GET /api/v1/platform/organizations`) with live tenant counts, primary admin contacts, and storage metrics.
-  - Granular lifecycle controls: **Suspend**, **Activate**, and **Deactivate** (`PATCH /api/v1/platform/organizations/:id/status`).
+  - Organization metadata editing (`PATCH /api/v1/platform/organizations/:id`) and granular lifecycle controls: **Suspend**, **Activate**, and **Deactivate** (`PATCH /api/v1/platform/organizations/:id/status`).
   - **Real-Time Lockout**: Suspending an organization immediately blocks all its users and administrators from logging in (`403 TENANT_SUSPENDED`) and invalidates active sessions on all endpoints. Reactivation immediately restores access.
 - **Global Infrastructure Telemetry & Metrics:**
-  - `GET /api/v1/platform/overview`: real-time aggregate counts of tenancies (active, suspended, deactivated), total platform users, document versions, storage volume (MB), crypto signatures, and server uptime.
-  - `GET /api/v1/platform/config`: inspection of runtime parameters, storage providers, and cryptographic algorithms.
+  - `GET /api/v1/platform/overview`: real-time aggregate counts of tenancies (active, suspended, deactivated), total platform users, document versions, storage volume (MB), crypto signatures, DB engine/latency/pool stats, storage driver, and server uptime.
+  - `GET /api/v1/platform/config`: inspection of runtime parameters, storage providers, auth readiness booleans, and cryptographic algorithms without exposing secrets.
+- **Operator Access & Credential Management:**
+  - `GET/POST /api/v1/platform/operators` and `PATCH /api/v1/platform/operators/:id` to onboard platform operators, toggle active access, and enforce last-active-`SUPER_ADMIN` safeguards.
 - **System Advisories & Broadcast Notices:**
   - Global announcement publishing (`POST /api/v1/platform/broadcast`) with severity levels (`INFO`, `WARNING`, `CRITICAL`) and one-click dismissal.
   - Public tenant feed (`GET /api/v1/platform/broadcast/active`) for displaying operational alerts in tenant portals.
 - **Immutable Platform Audit Ledger:**
-  - Dedicated security audit stream (`GET /api/v1/platform/audit`) recording every operator action with actor email, action code, target enclave, timestamp, IP address, and JSON diffs.
-- Proven by automated test suite `tests/superadmin.test.js` (18 / 18 tests passing).
+  - Searchable and paginated security audit stream (`GET /api/v1/platform/audit`) recording every operator action with actor email, action code, target enclave, timestamp, IP address, and JSON diffs.
+- Proven by automated test suite `tests/superadmin.test.js`.
 
 ## API
 
@@ -346,6 +350,9 @@ Base path `/api/v1`. All responses use `{ success, message, data }` or
 | `/signatures/:id/verify`                 | GET      | Signed in   | ✅ Live | Cryptographic verification of single signature by ID         |
 | `/platform/auth/login`                   | POST     | Public      | ✅ Live | Platform super-admin authentication & JWT issuance (Step 11) |
 | `/platform/auth/me`                      | GET      | SUPER_ADMIN | ✅ Live | Authenticated platform super-admin identity                  |
+| `/platform/auth/change-password`         | POST     | SUPER_ADMIN | ✅ Live | Self-service password rotation for platform operators        |
+| `/platform/operators`                    | GET/POST | SUPER_ADMIN | ✅ Live | List and provision platform super-admin/support operators    |
+| `/platform/operators/:id`                | PATCH    | SUPER_ADMIN | ✅ Live | Enable/disable or change operator role                       |
 | `/platform/overview`                     | GET      | SUPER_ADMIN | ✅ Live | Global multi-tenant infrastructure telemetry & metrics       |
 | `/platform/organizations`                | GET      | SUPER_ADMIN | ✅ Live | Paginated organisation registry with user/doc counts         |
 | `/platform/organizations/:id`            | GET      | SUPER_ADMIN | ✅ Live | Detailed tenant enclave inspector (depts, positions, sizes)  |

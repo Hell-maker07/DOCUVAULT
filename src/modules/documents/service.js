@@ -269,7 +269,7 @@ export async function downloadDocumentVersion({ documentId, versionNo, user, ip 
         error: err.message,
       },
       ip,
-    }).catch(() => {});
+    }).catch((auditErr) => console.error('Audit log write error (DOWNLOAD missing):', auditErr));
 
     throw new AppError('Document file not found in storage', 404, 'NOT_FOUND');
   }
@@ -293,7 +293,7 @@ export async function downloadDocumentVersion({ documentId, versionNo, user, ip 
         status: 'TAMPERED',
       },
       ip,
-    }).catch(() => {});
+    }).catch((auditErr) => console.error('Audit log write error (DOWNLOAD tampered):', auditErr));
 
     throw new AppError(
       'Document file integrity verification failed: file is tampered',
@@ -302,7 +302,7 @@ export async function downloadDocumentVersion({ documentId, versionNo, user, ip 
     );
   }
 
-  // 3. Log successful download in audit trail
+  // 3. Log successful download in audit trail (fail closed: never serve without audit entry)
   await writeAudit({
     orgId: version.orgId,
     actorId: user.id,
@@ -316,7 +316,7 @@ export async function downloadDocumentVersion({ documentId, versionNo, user, ip 
       fileName: version.fileName,
     },
     ip,
-  }).catch(() => {});
+  });
 
   return {
     buffer: fileResult.buffer,
@@ -372,7 +372,7 @@ export async function verifyDocumentIntegrity({ documentId, user, ip = null }) {
             status: 'TAMPERED',
           },
           ip,
-        }).catch(() => {});
+        }).catch((auditErr) => console.error('Audit log write error (VERIFY tampered):', auditErr));
       }
     } catch {
       versionResults.push({
@@ -400,7 +400,7 @@ export async function verifyDocumentIntegrity({ documentId, user, ip = null }) {
         status: 'ALL_VERIFIED',
       },
       ip,
-    }).catch(() => {});
+    });
   }
 
   return {
@@ -456,7 +456,9 @@ export async function verifyAllOrganisationFiles(orgId, actorId, ip = null) {
             status: 'TAMPERED',
           },
           ip,
-        }).catch(() => {});
+        }).catch((auditErr) =>
+          console.error('Audit log write error (VERIFY_ALL tampered):', auditErr),
+        );
       }
     } catch {
       const missingItem = {
@@ -485,9 +487,14 @@ export async function verifyAllOrganisationFiles(orgId, actorId, ip = null) {
       totalChecked: results.length,
       tamperedCount: tamperedList.length,
       allVerified,
+      tamperedDocumentIds: [...new Set(tamperedList.map((t) => t.documentId))],
+      tamperedFiles: tamperedList.map((t) => ({
+        documentId: t.documentId,
+        versionNo: t.versionNo,
+      })),
     },
     ip,
-  }).catch(() => {});
+  });
 
   return {
     totalChecked: results.length,
@@ -514,7 +521,78 @@ export async function getDocumentDetails({ documentId, user, ip = null }) {
   const versions = await findDocumentVersions(getPool(), documentId);
   const signatures = await findDocumentSignatures(getPool(), documentId);
 
-  // Audit view event
+  // Check current recorded integrity status from storage / latest verification audit
+  const [integrityAuditRes, orgAllRes, latestDocSeqRes] = await Promise.all([
+    getPool().query(
+      `WITH last_clean AS (
+         SELECT COALESCE(max(seq), 0) AS clean_seq
+         FROM audit_logs
+         WHERE org_id = $1
+           AND action = 'VERIFY'
+           AND outcome = 'ALLOWED'
+           AND (entity_id = $2 OR (entity_id IS NULL AND details->>'action' = 'VERIFY_ALL_FILES'))
+       )
+       SELECT details
+       FROM audit_logs, last_clean
+       WHERE org_id = $1
+         AND entity_id = $2
+         AND action = 'VERIFY'
+         AND outcome = 'FAILED'
+         AND seq > last_clean.clean_seq
+       ORDER BY seq DESC`,
+      [doc.org_id, documentId],
+    ),
+    getPool().query(
+      `SELECT seq, details->'tamperedDocumentIds' AS tampered_doc_ids
+       FROM audit_logs
+       WHERE org_id = $1
+         AND entity_id IS NULL
+         AND action = 'VERIFY'
+         AND details->>'action' = 'VERIFY_ALL_FILES'
+       ORDER BY seq DESC
+       LIMIT 1`,
+      [doc.org_id],
+    ),
+    getPool().query(
+      `SELECT COALESCE(max(seq), 0) AS max_seq
+       FROM audit_logs
+       WHERE org_id = $1 AND entity_id = $2 AND action = 'VERIFY'`,
+      [doc.org_id, documentId],
+    ),
+  ]);
+
+  const orgAllRow = orgAllRes.rows[0] || null;
+  const orgAllSeq = Number(orgAllRow?.seq || 0);
+  const docMaxSeq = Number(latestDocSeqRes.rows[0]?.max_seq || 0);
+  const orgAllIncludesDoc =
+    Array.isArray(orgAllRow?.tampered_doc_ids) && orgAllRow.tampered_doc_ids.includes(documentId);
+
+  const tamperedVersionsMap = new Map();
+  if (!(orgAllSeq > docMaxSeq && !orgAllIncludesDoc)) {
+    for (const row of integrityAuditRes.rows) {
+      const d = row.details || {};
+      const vNo = Number(d.versionNo || 0);
+      if (
+        vNo > 0 &&
+        !tamperedVersionsMap.has(vNo) &&
+        (d.status === 'TAMPERED' || d.status === 'MISSING')
+      ) {
+        tamperedVersionsMap.set(vNo, {
+          versionNo: vNo,
+          status: d.status,
+          expectedHash: d.expected || null,
+          actualHash: d.actual || null,
+        });
+      }
+    }
+  }
+  const tamperedVersions = [...tamperedVersionsMap.values()];
+  const integrityStatus =
+    tamperedVersions.length > 0 || (orgAllSeq > docMaxSeq && orgAllIncludesDoc)
+      ? 'TAMPERED'
+      : 'VERIFIED';
+
+  // Audit view event (fail closed)
   await writeAudit({
     orgId: doc.org_id,
     actorId: user.id,
@@ -527,7 +605,7 @@ export async function getDocumentDetails({ documentId, user, ip = null }) {
       classification: doc.classification,
     },
     ip,
-  }).catch(() => {});
+  });
 
   return {
     document: {
@@ -535,6 +613,8 @@ export async function getDocumentDetails({ documentId, user, ip = null }) {
       title: doc.title,
       description: doc.description,
       classification: Number(doc.classification),
+      integrityStatus,
+      tamperedVersions,
       createdAt: doc.created_at,
       createdBy: {
         id: doc.created_by,
@@ -594,20 +674,20 @@ export async function listDocumentTypes(orgId) {
 /**
  * DE-05 Q01: Documents per department per classification level.
  *
- * @param {string} orgId
+ * @param {object} user
  */
-export async function getDeptClassificationStats(orgId) {
-  return getDocumentsPerDeptClassification(getPool(), orgId);
+export async function getDeptClassificationStats(user) {
+  return getDocumentsPerDeptClassification(getPool(), user);
 }
 
 /**
  * DE-05 Q05: Documents with more than N versions.
  *
- * @param {string} orgId
+ * @param {object} user
  * @param {number} [minVersions=3]
  */
-export async function getMultiVersionDocs(orgId, minVersions = 3) {
-  return getDocumentsWithMultipleVersions(getPool(), orgId, minVersions);
+export async function getMultiVersionDocs(user, minVersions = 3) {
+  return getDocumentsWithMultipleVersions(getPool(), user, minVersions);
 }
 
 /**

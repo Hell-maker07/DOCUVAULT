@@ -52,3 +52,9 @@ export const createDocumentTypeSchema = z
     name: z.string().trim().min(1, 'Name is required').max(100),
   })
   .strict();
+
+export const minVersionsQuerySchema = z
+  .object({
+    min: z.coerce.number().int().min(0).max(100).default(3),
+  })
+  .strict();

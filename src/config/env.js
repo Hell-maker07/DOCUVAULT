@@ -25,6 +25,17 @@ const schema = z.object({
   SWIFT_AUTH_TOKEN: z.string().optional(),
   SWIFT_CONTAINER: z.string().default('docuvault'),
 
+  // Step 11 / Operations & Security Hardening
+  CORS_ORIGIN: z.string().optional(),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+  SUPER_ADMIN_PATH: z.string().optional(),
+
+  // Google OAuth 2.0 / OpenID Connect
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_REDIRECT_URI: z.string().url().optional(),
+  APP_BASE_URL: z.string().url().optional(),
+
   // Supabase Storage settings
   STORAGE_URL: z.string().optional(),
   STORAGE_KEY: z.string().optional(),
@@ -57,6 +68,11 @@ if (env.NODE_ENV === 'production') {
   if (!process.env.KEY_ENC_SECRET) {
     throw new Error('KEY_ENC_SECRET must be explicitly set in production');
   }
+  if (env.STORAGE_DRIVER === 'local') {
+    throw new Error(
+      'STORAGE_DRIVER=local is not permitted in production; configure swift or supabase',
+    );
+  }
   if (env.STORAGE_DRIVER === 'swift') {
     const hasDirect = !!(env.SWIFT_STORAGE_URL && env.SWIFT_AUTH_TOKEN);
     const hasCredentials = !!(env.SWIFT_AUTH_URL && env.SWIFT_USERNAME && env.SWIFT_PASSWORD);
@@ -69,6 +85,11 @@ if (env.NODE_ENV === 'production') {
     if (!env.STORAGE_URL || !env.STORAGE_KEY) {
       throw new Error('Supabase storage requires STORAGE_URL and STORAGE_KEY in production');
     }
+  }
+  if (!env.SUPER_ADMIN_PATH) {
+    console.warn(
+      '[DocuVault] SUPER_ADMIN_PATH is not set in production; Super Admin web UI routes return 404.',
+    );
   }
 }
 

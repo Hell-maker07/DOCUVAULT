@@ -33,12 +33,12 @@ export async function authenticate(req, _res, next) {
 
     const { rows } = await query(
       `SELECT u.id, u.email, u.full_name, u.is_active, u.department_id, u.position_id,
-              d.org_id, p.clearance_level, p.dept_scope, o.status as org_status
+              u.token_version, d.org_id, p.clearance_level, p.dept_scope, o.status as org_status
        FROM users u
        JOIN departments d ON d.id = u.department_id
        JOIN organizations o ON o.id = d.org_id
        JOIN positions p ON p.id = u.position_id
-       WHERE u.id = $1`,
+       WHERE u.id = $1 AND u.deleted_at IS NULL`,
       [userId],
     );
 
@@ -47,6 +47,9 @@ export async function authenticate(req, _res, next) {
     }
 
     const u = rows[0];
+    if ((payload.tv ?? 0) !== Number(u.token_version ?? 0)) {
+      throw new AppError('Session has been revoked, please sign in again', 401, 'UNAUTHENTICATED');
+    }
     if (u.org_status === 'SUSPENDED' || u.org_status === 'DEACTIVATED') {
       throw new AppError(
         `Access denied: your organisation has been ${u.org_status.toLowerCase()}`,

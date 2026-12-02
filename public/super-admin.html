@@ -5,7 +5,7 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>DOCUVAULT // Platform Super Admin Console</title>
 
-    <!-- Google Fonts: Space Grotesk, Inter, JetBrains Mono -->
+    <!-- Google Fonts: Space Grotesk, Plus Jakarta Sans, JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,7 +17,6 @@
       rel="stylesheet"
     />
 
-    <!-- Tailwind CSS with custom cyber infrastructure palette -->
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script>
       tailwind.config = {
@@ -25,13 +24,12 @@
         theme: {
           extend: {
             colors: {
-              void: '#070A12',
-              'slate-surface': '#0F172A',
-              'slate-card': '#1E293B',
-              'slate-border': '#334155',
+              void: '#060911',
+              'slate-surface': '#0B1120',
+              'slate-card': '#11192C',
+              'slate-border': '#1E293B',
               cyber: {
                 cyan: '#06B6D4',
-                'cyan-glow': 'rgba(6, 182, 212, 0.25)',
                 emerald: '#10B981',
                 amber: '#F59E0B',
                 rose: '#F43F5E',
@@ -53,7 +51,7 @@
         height: 6px;
       }
       .custom-scrollbar::-webkit-scrollbar-track {
-        background: #0f172a;
+        background: #0b1120;
       }
       .custom-scrollbar::-webkit-scrollbar-thumb {
         background: #334155;
@@ -63,83 +61,94 @@
         background: #06b6d4;
       }
       .glow-cyan {
-        box-shadow: 0 0 20px -3px rgba(6, 182, 212, 0.25);
+        box-shadow:
+          0 0 0 1px rgba(6, 182, 212, 0.16),
+          0 20px 45px -15px rgba(6, 182, 212, 0.22);
       }
-      .scanline {
-        background:
-          linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
-          linear-gradient(
-            90deg,
-            rgba(255, 0, 0, 0.03),
-            rgba(0, 255, 0, 0.01),
-            rgba(0, 0, 255, 0.03)
-          );
-        background-size:
-          100% 3px,
-          6px 100%;
+      .bg-grid-pattern {
+        background-image:
+          linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+        background-size: 32px 32px;
       }
     </style>
   </head>
-  <body class="h-full bg-void text-slate-200 font-sans antialiased overflow-x-hidden flex flex-col">
-    <!-- Top System Telemetry Bar -->
+  <body
+    class="h-full bg-void bg-grid-pattern text-slate-200 font-sans antialiased overflow-x-hidden flex flex-col"
+  >
+    <!-- Toast Container -->
+    <div
+      id="platform-toast-stack"
+      class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2.5 max-w-sm"
+    ></div>
+
+    <!-- Top Telemetry Bar -->
     <header
-      class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-40 px-4 sm:px-6 py-2.5"
+      class="border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 py-3"
     >
-      <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex h-3 w-3 relative">
+          <div
+            class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-cyber-cyan shrink-0"
+          >
+            <span class="material-symbols-outlined text-[20px]">shield_person</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-display font-bold tracking-wider text-base text-white">
+                <span class="text-cyber-cyan">DOCUVAULT</span>
+              </span>
               <span
-                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"
-              ></span>
-              <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-            </span>
-            <span
-              class="font-display font-bold tracking-wider text-base text-white flex items-center gap-1.5"
-            >
-              <span class="text-cyber-cyan">DOCUVAULT</span>
-              <span
-                class="text-xs px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800 font-mono font-semibold"
+                class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-950/90 text-cyan-300 border border-cyan-800/80 font-mono font-semibold"
               >
                 PLATFORM CONSOLE
               </span>
-            </span>
+              <span
+                class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-400"
+              >
+                <span class="inline-flex h-2 w-2 relative">
+                  <span
+                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"
+                  ></span>
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                LIVE
+              </span>
+            </div>
+            <p class="text-[10px] text-slate-500 font-mono uppercase tracking-wider">
+              Multi-Tenant Infrastructure &amp; Security Governance
+            </p>
           </div>
-          <span class="hidden md:inline text-xs text-slate-500 font-mono"
-            >| MULTI-TENANT INFRASTRUCTURE ENGINE</span
-          >
         </div>
 
-        <!-- Auth Status & Controls -->
-        <div id="top-auth-controls" class="flex items-center gap-4">
+        <div id="top-auth-controls" class="flex items-center gap-2.5 sm:gap-3">
           <div
             id="admin-identity-pill"
-            class="hidden items-center gap-2.5 bg-slate-900 border border-slate-800 px-3 py-1 rounded-full text-xs font-mono"
+            class="hidden items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-full text-xs font-mono"
           >
             <span class="material-symbols-outlined text-sm text-cyber-cyan">verified_user</span>
-            <span id="display-admin-email" class="text-slate-300"
-              >superadmin@docuvault.platform</span
-            >
+            <span id="display-admin-email" class="text-slate-200 max-w-[180px] truncate"></span>
             <span
               id="display-admin-role"
-              class="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-bold"
+              class="px-1.5 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-800 text-[10px] font-bold"
               >SUPER_ADMIN</span
             >
           </div>
           <button
             id="btn-logout"
             onclick="handleLogout()"
-            class="hidden items-center gap-1.5 px-3 py-1 rounded border border-rose-900/60 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 hover:text-white transition text-xs font-mono"
+            class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-900/70 bg-rose-950/50 text-rose-300 hover:bg-rose-900/70 hover:text-white transition text-xs font-mono cursor-pointer"
           >
-            <span class="material-symbols-outlined text-xs">logout</span>
-            <span>Disconnect</span>
+            <span class="material-symbols-outlined text-sm">logout</span>
+            <span class="hidden sm:inline">Sign Out</span>
           </button>
           <a
             href="/login"
             target="_blank"
-            class="text-xs font-mono text-slate-400 hover:text-cyan-400 flex items-center gap-1 transition"
+            rel="noopener noreferrer"
+            class="px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-900/70 text-xs font-mono text-slate-300 hover:text-cyan-300 hover:border-slate-700 flex items-center gap-1 transition"
           >
-            <span>Tenant Portal</span>
+            <span class="hidden sm:inline">Tenant Portal</span>
             <span class="material-symbols-outlined text-xs">open_in_new</span>
           </a>
         </div>
@@ -148,27 +157,28 @@
 
     <!-- MAIN CONTAINER -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col">
-      <!-- 1. LOGIN GATEWAY (SHOWN IF NOT AUTHENTICATED) -->
-      <section id="login-gateway-view" class="flex-1 flex items-center justify-center py-12">
+      <!-- 1. LOGIN GATEWAY -->
+      <section id="login-gateway-view" class="flex-1 flex items-center justify-center py-10">
         <div
-          class="max-w-md w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-8 shadow-2xl relative overflow-hidden glow-cyan"
+          class="max-w-md w-full bg-slate-surface/95 border border-slate-800 rounded-2xl p-8 relative overflow-hidden glow-cyan"
         >
           <div
             class="absolute -top-24 -right-24 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"
           ></div>
+          <div
+            class="absolute -bottom-24 -left-24 w-48 h-48 bg-violet-500/10 rounded-full blur-3xl pointer-events-none"
+          ></div>
 
-          <div class="text-center mb-8">
+          <div class="text-center mb-7 relative">
             <div
-              class="inline-flex p-3 rounded-2xl bg-slate-800 border border-slate-700 text-cyber-cyan mb-4"
+              class="inline-flex p-3.5 rounded-2xl bg-slate-900 border border-slate-700/80 text-cyber-cyan mb-4 shadow-inner"
             >
               <span class="material-symbols-outlined text-3xl">security</span>
             </div>
             <h1 class="text-2xl font-display font-bold text-white tracking-wide">
               Platform Gateway
             </h1>
-            <p class="text-xs font-mono text-slate-400 mt-1.5">
-              Restricted Access // DocuVault Operator Credentials
-            </p>
+            <p class="text-xs font-mono text-slate-400 mt-1.5">Authorized Operator Access Only</p>
           </div>
 
           <div
@@ -176,30 +186,37 @@
             class="hidden mb-5 p-3 rounded-lg border text-xs font-mono flex items-start gap-2"
           ></div>
 
-          <form id="superadmin-login-form" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+          <form
+            id="superadmin-login-form"
+            onsubmit="handleLoginSubmit(event)"
+            class="space-y-4 relative"
+          >
             <div>
-              <label class="block text-xs font-mono text-slate-300 mb-1.5 font-medium"
-                >Operator Identity (Email)</label
+              <label
+                class="block text-xs font-mono text-slate-300 mb-1.5 font-medium"
+                for="login-email"
+                >Operator Email</label
               >
               <div class="relative">
                 <span
                   class="material-symbols-outlined absolute left-3 top-2.5 text-slate-500 text-sm"
-                  >badge</span
+                  >alternate_email</span
                 >
                 <input
                   id="login-email"
                   type="email"
                   required
                   autocomplete="username"
-                  value="superadmin@docuvault.platform"
-                  placeholder="superadmin@docuvault.platform"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
+                  placeholder="operator@domain.com"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
                 />
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-mono text-slate-300 mb-1.5 font-medium"
+              <label
+                class="block text-xs font-mono text-slate-300 mb-1.5 font-medium"
+                for="login-password"
                 >Access Key (Password)</label
               >
               <div class="relative">
@@ -212,10 +229,19 @@
                   type="password"
                   required
                   autocomplete="current-password"
-                  value="SuperAdminPass123!"
                   placeholder="••••••••••••"
-                  class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-10 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
                 />
+                <button
+                  type="button"
+                  onclick="togglePasswordField('login-password', 'login-pwd-icon')"
+                  class="absolute right-2.5 top-2 text-slate-500 hover:text-slate-300 p-0.5 cursor-pointer"
+                  aria-label="Toggle password visibility"
+                >
+                  <span id="login-pwd-icon" class="material-symbols-outlined text-base"
+                    >visibility</span
+                  >
+                </button>
               </div>
             </div>
 
@@ -223,7 +249,7 @@
               <button
                 id="btn-login-submit"
                 type="submit"
-                class="w-full py-2.5 px-4 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-sm tracking-wide transition flex items-center justify-center gap-2 font-display"
+                class="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-cyan-500 to-cyan-400 hover:from-cyan-400 hover:to-cyan-300 text-slate-950 font-bold text-sm tracking-wide transition flex items-center justify-center gap-2 font-display cursor-pointer"
               >
                 <span>Authenticate Platform Session</span>
                 <span class="material-symbols-outlined text-sm font-bold">arrow_forward</span>
@@ -234,215 +260,263 @@
           <div
             class="mt-6 pt-4 border-t border-slate-800/80 text-center text-[11px] font-mono text-slate-500"
           >
-            <span>Root credentials seeded: </span>
-            <code class="text-slate-400">superadmin@docuvault.platform</code>
+            Isolated Platform Scope &bull; Every action logged in Neon PostgreSQL
           </div>
         </div>
       </section>
 
       <!-- 2. AUTHENTICATED PLATFORM DASHBOARD VIEW -->
       <section id="platform-dashboard-view" class="hidden flex-1 flex-col gap-6">
-        <!-- Navigation Tabs -->
-        <nav class="flex items-center gap-2 border-b border-slate-800 pb-2 overflow-x-auto">
-          <button
-            onclick="switchTab('overview')"
-            id="tab-btn-overview"
-            class="tab-button active px-4 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition bg-cyan-950/80 text-cyan-300 border border-cyan-800"
-          >
-            <span class="material-symbols-outlined text-sm">dashboard</span>
-            <span>Platform Overview</span>
-          </button>
-          <button
-            onclick="switchTab('tenancies')"
-            id="tab-btn-tenancies"
-            class="tab-button px-4 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent"
-          >
-            <span class="material-symbols-outlined text-sm">domain</span>
-            <span>Organisation Registry</span>
-          </button>
-          <button
-            onclick="switchTab('broadcasts')"
-            id="tab-btn-broadcasts"
-            class="tab-button px-4 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent"
-          >
-            <span class="material-symbols-outlined text-sm">campaign</span>
-            <span>System Advisories</span>
-          </button>
-          <button
-            onclick="switchTab('audit')"
-            id="tab-btn-audit"
-            class="tab-button px-4 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent"
-          >
-            <span class="material-symbols-outlined text-sm">history_toggle_off</span>
-            <span>Platform Audit</span>
-          </button>
-          <button
-            onclick="switchTab('config')"
-            id="tab-btn-config"
-            class="tab-button px-4 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent"
-          >
-            <span class="material-symbols-outlined text-sm">settings_system_daydream</span>
-            <span>System Config</span>
-          </button>
-        </nav>
+        <!-- Navigation Tabs + Sync Status -->
+        <div
+          class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800 pb-3"
+        >
+          <nav class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 md:pb-0">
+            <button
+              onclick="switchTab('overview')"
+              id="tab-btn-overview"
+              class="tab-button active px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition bg-cyan-950/80 text-cyan-300 border border-cyan-800 shrink-0 cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">dashboard</span>
+              <span>Overview</span>
+            </button>
+            <button
+              onclick="switchTab('tenancies')"
+              id="tab-btn-tenancies"
+              class="tab-button px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent shrink-0 cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">domain</span>
+              <span>Organisations</span>
+            </button>
+            <button
+              onclick="switchTab('broadcasts')"
+              id="tab-btn-broadcasts"
+              class="tab-button px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent shrink-0 cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">campaign</span>
+              <span>Advisories</span>
+            </button>
+            <button
+              onclick="switchTab('audit')"
+              id="tab-btn-audit"
+              class="tab-button px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent shrink-0 cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">history_toggle_off</span>
+              <span>Platform Audit</span>
+            </button>
+            <button
+              onclick="switchTab('operators')"
+              id="tab-btn-operators"
+              class="tab-button px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent shrink-0 cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">admin_panel_settings</span>
+              <span>Operators</span>
+            </button>
+            <button
+              onclick="switchTab('config')"
+              id="tab-btn-config"
+              class="tab-button px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent shrink-0 cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-sm">tune</span>
+              <span>System Config</span>
+            </button>
+          </nav>
+
+          <div class="flex items-center gap-2 text-[11px] font-mono text-slate-400 shrink-0">
+            <span id="last-synced-label">Synced: —</span>
+            <button
+              onclick="refreshActiveTab()"
+              class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 flex items-center gap-1 transition cursor-pointer"
+              title="Refresh active panel"
+            >
+              <span class="material-symbols-outlined text-xs">refresh</span>
+              <span>Sync</span>
+            </button>
+          </div>
+        </div>
 
         <!-- ================= TAB 1: OVERVIEW ================= -->
         <div id="tab-content-overview" class="tab-pane flex flex-col gap-6">
-          <!-- Tenancy Summary Stat Cards -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div
-              class="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden"
+              class="bg-slate-surface border border-slate-800 rounded-xl p-5 hover:border-cyan-900/70 transition"
             >
-              <div class="flex items-center justify-between text-slate-400 text-xs font-mono mb-2">
-                <span>TOTAL ORGANISATIONS</span>
+              <div
+                class="flex items-center justify-between text-slate-400 text-[11px] font-mono mb-2"
+              >
+                <span>ORGANISATIONS</span>
                 <span class="material-symbols-outlined text-cyan-400 text-lg">corporate_fare</span>
               </div>
-              <div id="metric-total-orgs" class="text-3xl font-display font-bold text-white">0</div>
+              <div id="metric-total-orgs" class="text-3xl font-display font-bold text-white">—</div>
               <div class="mt-2 text-xs font-mono flex items-center gap-2 text-slate-400">
                 <span id="metric-active-orgs" class="text-emerald-400 font-semibold">0 Active</span>
-                <span>•</span>
+                <span>&bull;</span>
                 <span id="metric-suspended-orgs" class="text-amber-400">0 Suspended</span>
               </div>
             </div>
 
             <div
-              class="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden"
+              class="bg-slate-surface border border-slate-800 rounded-xl p-5 hover:border-violet-900/70 transition"
             >
-              <div class="flex items-center justify-between text-slate-400 text-xs font-mono mb-2">
-                <span>TOTAL USERS</span>
-                <span class="material-symbols-outlined text-purple-400 text-lg">group</span>
+              <div
+                class="flex items-center justify-between text-slate-400 text-[11px] font-mono mb-2"
+              >
+                <span>TENANT USERS</span>
+                <span class="material-symbols-outlined text-violet-400 text-lg">group</span>
               </div>
               <div id="metric-total-users" class="text-3xl font-display font-bold text-white">
-                0
+                —
               </div>
               <div class="mt-2 text-xs font-mono text-slate-400">
                 <span id="metric-active-users" class="text-emerald-400 font-semibold"
                   >0 Active</span
                 >
-                across all tenant enclaves
+                across all orgs
               </div>
             </div>
 
             <div
-              class="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden"
+              class="bg-slate-surface border border-slate-800 rounded-xl p-5 hover:border-cyan-900/70 transition"
             >
-              <div class="flex items-center justify-between text-slate-400 text-xs font-mono mb-2">
-                <span>DOCUMENT VOLUME</span>
+              <div
+                class="flex items-center justify-between text-slate-400 text-[11px] font-mono mb-2"
+              >
+                <span>VAULT DOCUMENTS</span>
                 <span class="material-symbols-outlined text-cyan-400 text-lg">description</span>
               </div>
-              <div id="metric-total-docs" class="text-3xl font-display font-bold text-white">0</div>
+              <div id="metric-total-docs" class="text-3xl font-display font-bold text-white">—</div>
               <div class="mt-2 text-xs font-mono text-slate-400 flex items-center gap-2">
                 <span id="metric-total-versions">0 Versions</span>
-                <span>•</span>
+                <span>&bull;</span>
                 <span id="metric-total-bytes" class="text-slate-300">0 MB</span>
               </div>
             </div>
 
             <div
-              class="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden"
+              class="bg-slate-surface border border-slate-800 rounded-xl p-5 hover:border-emerald-900/70 transition"
             >
-              <div class="flex items-center justify-between text-slate-400 text-xs font-mono mb-2">
-                <span>CRYPTO SIGNATURES</span>
-                <span class="material-symbols-outlined text-emerald-400 text-lg">draw</span>
+              <div
+                class="flex items-center justify-between text-slate-400 text-[11px] font-mono mb-2"
+              >
+                <span>CRYPTO &amp; AUDIT</span>
+                <span class="material-symbols-outlined text-emerald-400 text-lg">verified</span>
               </div>
               <div id="metric-total-signatures" class="text-3xl font-display font-bold text-white">
-                0
+                —
               </div>
               <div class="mt-2 text-xs font-mono text-slate-400">
-                <span id="metric-total-audit" class="text-cyan-400 font-semibold">0</span> Audit
-                Events Logged
+                Signatures &bull;
+                <span id="metric-total-audit" class="text-cyan-400 font-semibold">0</span> Tenant
+                Events
               </div>
             </div>
           </div>
 
-          <!-- Platform Status & Health Grid -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div class="lg:col-span-2 bg-slate-surface border border-slate-800 rounded-xl p-6">
               <h2
                 class="text-sm font-mono font-bold text-slate-200 tracking-wide mb-4 flex items-center gap-2"
               >
                 <span class="material-symbols-outlined text-cyan-400 text-lg">dns</span>
-                <span>SYSTEM ENCLAVE TELEMETRY</span>
+                <span>LIVE INFRASTRUCTURE TELEMETRY</span>
               </h2>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
-                <div class="bg-slate-950 p-4 rounded-lg border border-slate-800">
-                  <div class="text-slate-500 mb-1">DATABASE DRIVER</div>
-                  <div class="text-white font-bold text-sm">PostgreSQL (Neon AWS)</div>
-                  <div class="text-emerald-400 text-[11px] mt-2 flex items-center gap-1">
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+                  <div class="text-slate-500 text-[10px] mb-1">DATABASE ENGINE</div>
+                  <div id="telemetry-db-version" class="text-white font-bold text-sm">
+                    Loading...
+                  </div>
+                  <div
+                    id="telemetry-db-pool"
+                    class="text-emerald-400 text-[11px] mt-2 flex items-center gap-1.5"
+                  >
                     <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    <span>Pool Active (Max 10)</span>
+                    <span>Measuring latency...</span>
                   </div>
                 </div>
 
-                <div class="bg-slate-950 p-4 rounded-lg border border-slate-800">
-                  <div class="text-slate-500 mb-1">OBJECT STORAGE</div>
-                  <div class="text-white font-bold text-sm">Local / Swift Adapter</div>
-                  <div class="text-emerald-400 text-[11px] mt-2 flex items-center gap-1">
-                    <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    <span>Writable & SHA-256 Verified</span>
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+                  <div class="text-slate-500 text-[10px] mb-1">OBJECT STORAGE</div>
+                  <div id="telemetry-storage-driver" class="text-white font-bold text-sm">
+                    Loading...
                   </div>
-                </div>
-
-                <div class="bg-slate-950 p-4 rounded-lg border border-slate-800">
-                  <div class="text-slate-500 mb-1">CRYPTO SUITE</div>
-                  <div class="text-white font-bold text-sm">Ed25519 & AES-256</div>
-                  <div class="text-cyan-400 text-[11px] mt-2 flex items-center gap-1">
+                  <div
+                    id="telemetry-storage-limit"
+                    class="text-cyan-400 text-[11px] mt-2 flex items-center gap-1.5"
+                  >
                     <span class="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-                    <span>Zero-Knowledge Keys</span>
+                    <span>SHA-256 Verified</span>
+                  </div>
+                </div>
+
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+                  <div class="text-slate-500 text-[10px] mb-1">NODE RUNTIME</div>
+                  <div id="telemetry-node-runtime" class="text-white font-bold text-sm">
+                    Loading...
+                  </div>
+                  <div
+                    id="telemetry-crypto-suite"
+                    class="text-violet-400 text-[11px] mt-2 flex items-center gap-1.5"
+                  >
+                    <span class="inline-block w-1.5 h-1.5 rounded-full bg-violet-400"></span>
+                    <span>Ed25519 + AES-256-GCM</span>
                   </div>
                 </div>
               </div>
 
               <div
-                class="mt-6 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between text-xs font-mono text-slate-400"
+                class="mt-6 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400"
               >
+                <div>Environment: <span id="env-badge" class="text-white font-bold">—</span></div>
                 <div>
-                  Environment: <span id="env-badge" class="text-white font-bold">development</span>
+                  Server Uptime: <span id="uptime-badge" class="text-emerald-400 font-bold">—</span>
                 </div>
                 <div>
-                  Server Uptime:
-                  <span id="uptime-badge" class="text-emerald-400 font-bold">0s</span>
+                  API: <span id="api-version-badge" class="text-cyan-400">v1.0.0-platform</span>
                 </div>
-                <div>Platform API: <span class="text-cyan-400">v1.0.0</span></div>
               </div>
             </div>
 
-            <!-- Quick Action Console -->
             <div
-              class="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between"
+              class="bg-slate-surface border border-slate-800 rounded-xl p-6 flex flex-col justify-between"
             >
               <div>
                 <h2
                   class="text-sm font-mono font-bold text-slate-200 tracking-wide mb-3 flex items-center gap-2"
                 >
-                  <span class="material-symbols-outlined text-purple-400 text-lg">bolt</span>
-                  <span>OPERATIONAL CONTROLS</span>
+                  <span class="material-symbols-outlined text-violet-400 text-lg">bolt</span>
+                  <span>QUICK ACTIONS</span>
                 </h2>
                 <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                  Manage global tenancy state, broadcast emergency notices, and review immutable
-                  platform audit ledgers.
+                  Direct governance controls backed by PostgreSQL &amp; platform audit logging.
                 </p>
                 <div class="space-y-2">
                   <button
                     onclick="switchTab('tenancies')"
-                    class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono text-left flex items-center justify-between transition"
+                    class="w-full py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-mono text-left flex items-center justify-between transition cursor-pointer"
                   >
-                    <span>Manage Tenancy Lifecycles</span>
-                    <span class="material-symbols-outlined text-xs">arrow_forward</span>
+                    <span>Manage Organisations</span>
+                    <span class="material-symbols-outlined text-xs text-cyan-400"
+                      >arrow_forward</span
+                    >
                   </button>
                   <button
                     onclick="switchTab('broadcasts')"
-                    class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono text-left flex items-center justify-between transition"
+                    class="w-full py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-mono text-left flex items-center justify-between transition cursor-pointer"
                   >
                     <span>Broadcast System Advisory</span>
-                    <span class="material-symbols-outlined text-xs">arrow_forward</span>
+                    <span class="material-symbols-outlined text-xs text-amber-400"
+                      >arrow_forward</span
+                    >
                   </button>
                   <button
-                    onclick="switchTab('audit')"
-                    class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono text-left flex items-center justify-between transition"
+                    onclick="switchTab('operators')"
+                    class="w-full py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-mono text-left flex items-center justify-between transition cursor-pointer"
                   >
-                    <span>View Security Audit Logs</span>
-                    <span class="material-symbols-outlined text-xs">arrow_forward</span>
+                    <span>Manage Operators &amp; Password</span>
+                    <span class="material-symbols-outlined text-xs text-violet-400"
+                      >arrow_forward</span
+                    >
                   </button>
                 </div>
               </div>
@@ -450,11 +524,10 @@
           </div>
         </div>
 
-        <!-- ================= TAB 2: TENANCIES ================= -->
+        <!-- ================= TAB 2: ORGANISATION REGISTRY ================= -->
         <div id="tab-content-tenancies" class="tab-pane hidden flex-col gap-4">
-          <!-- Filter & Search Bar -->
           <div
-            class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900 p-4 rounded-xl border border-slate-800"
+            class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-surface p-4 rounded-xl border border-slate-800"
           >
             <div class="relative w-full sm:w-80">
               <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-500 text-sm"
@@ -471,7 +544,10 @@
             <div class="flex items-center gap-3 w-full sm:w-auto">
               <select
                 id="filter-org-status"
-                onchange="fetchOrganisations()"
+                onchange="
+                  orgsPage = 1;
+                  fetchOrganisations();
+                "
                 class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
               >
                 <option value="">Status: All Tenancies</option>
@@ -481,7 +557,7 @@
               </select>
               <button
                 onclick="fetchOrganisations()"
-                class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 transition cursor-pointer"
                 title="Refresh Table"
               >
                 <span class="material-symbols-outlined text-sm">refresh</span>
@@ -489,12 +565,13 @@
             </div>
           </div>
 
-          <!-- Organisations Data Table -->
-          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg">
+          <div
+            class="bg-slate-surface border border-slate-800 rounded-xl overflow-hidden shadow-lg"
+          >
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs font-mono">
                 <thead>
-                  <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400">
+                  <tr class="bg-slate-950/90 border-b border-slate-800 text-slate-400">
                     <th class="p-3.5">ORGANISATION</th>
                     <th class="p-3.5">TYPE</th>
                     <th class="p-3.5">STATUS</th>
@@ -502,10 +579,10 @@
                     <th class="p-3.5 text-center">USERS</th>
                     <th class="p-3.5 text-center">DOCS</th>
                     <th class="p-3.5">REGISTERED</th>
-                    <th class="p-3.5 text-right">LIFECYCLE ACTIONS</th>
+                    <th class="p-3.5 text-right">ACTIONS</th>
                   </tr>
                 </thead>
-                <tbody id="orgs-table-body" class="divide-y divide-slate-800/60">
+                <tbody id="orgs-table-body" class="divide-y divide-slate-800/70">
                   <tr>
                     <td colspan="8" class="p-8 text-center text-slate-500 font-mono">
                       Loading tenancy directory...
@@ -515,7 +592,6 @@
               </table>
             </div>
 
-            <!-- Table Pagination -->
             <div
               class="p-3 border-t border-slate-800 bg-slate-950 flex items-center justify-between text-xs font-mono text-slate-400"
             >
@@ -525,7 +601,7 @@
                   id="btn-prev-orgs"
                   onclick="changeOrgsPage(-1)"
                   disabled
-                  class="px-3 py-1 rounded bg-slate-800 text-slate-300 disabled:opacity-40"
+                  class="px-3 py-1 rounded bg-slate-800 text-slate-300 disabled:opacity-40 cursor-pointer"
                 >
                   Prev
                 </button>
@@ -533,7 +609,7 @@
                   id="btn-next-orgs"
                   onclick="changeOrgsPage(1)"
                   disabled
-                  class="px-3 py-1 rounded bg-slate-800 text-slate-300 disabled:opacity-40"
+                  class="px-3 py-1 rounded bg-slate-800 text-slate-300 disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
@@ -545,15 +621,13 @@
         <!-- ================= TAB 3: BROADCASTS ================= -->
         <div id="tab-content-broadcasts" class="tab-pane hidden flex-col gap-6">
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Composer Form -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div class="bg-slate-surface border border-slate-800 rounded-xl p-6">
               <h2 class="text-sm font-mono font-bold text-white mb-2 flex items-center gap-2">
                 <span class="material-symbols-outlined text-amber-400 text-lg">campaign</span>
                 <span>Broadcast Platform Advisory</span>
               </h2>
               <p class="text-xs text-slate-400 mb-4 leading-relaxed font-mono">
-                Dispatches a system-wide banner to tenant portals (e.g. maintenance schedules,
-                compliance alerts).
+                Publishes an operational banner across tenant dashboards and vault portals.
               </p>
 
               <form id="broadcast-form" onsubmit="handleCreateBroadcast(event)" class="space-y-4">
@@ -563,7 +637,7 @@
                     id="broadcast-title"
                     type="text"
                     required
-                    placeholder="e.g. Scheduled Infrastructure Maintenance"
+                    placeholder="e.g. Scheduled Maintenance Window"
                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
                   />
                 </div>
@@ -574,9 +648,9 @@
                     id="broadcast-severity"
                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono"
                   >
-                    <option value="INFO">INFO (Standard Blue Advisory)</option>
-                    <option value="WARNING">WARNING (High-Priority Amber Alert)</option>
-                    <option value="CRITICAL">CRITICAL (Urgent Maintenance Red)</option>
+                    <option value="INFO">INFO (Blue Advisory)</option>
+                    <option value="WARNING">WARNING (Amber Alert)</option>
+                    <option value="CRITICAL">CRITICAL (Red Urgent)</option>
                   </select>
                 </div>
 
@@ -586,14 +660,14 @@
                     id="broadcast-message"
                     rows="4"
                     required
-                    placeholder="Explain the scheduled activity, impact, and expected completion window..."
+                    placeholder="Describe schedule, impact, and expected completion..."
                     class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
                   ></textarea>
                 </div>
 
                 <button
                   type="submit"
-                  class="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-display text-xs transition flex items-center justify-center gap-2"
+                  class="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-display text-xs transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span class="material-symbols-outlined text-sm">send</span>
                   <span>Publish System Broadcast</span>
@@ -601,16 +675,23 @@
               </form>
             </div>
 
-            <!-- Active Notices Stream -->
             <div
-              class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col"
+              class="lg:col-span-2 bg-slate-surface border border-slate-800 rounded-xl p-6 flex flex-col"
             >
-              <h2 class="text-sm font-mono font-bold text-white mb-4 flex items-center gap-2">
-                <span class="material-symbols-outlined text-cyan-400 text-lg"
-                  >notifications_active</span
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-mono font-bold text-white flex items-center gap-2">
+                  <span class="material-symbols-outlined text-cyan-400 text-lg"
+                    >notifications_active</span
+                  >
+                  <span>Active &amp; Past Notices</span>
+                </h2>
+                <button
+                  onclick="fetchBroadcasts()"
+                  class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white cursor-pointer"
                 >
-                <span>Active & Past Notices</span>
-              </h2>
+                  Refresh
+                </button>
+              </div>
               <div
                 id="broadcasts-list"
                 class="space-y-3 flex-1 overflow-y-auto max-h-[500px] custom-scrollbar pr-1"
@@ -625,38 +706,69 @@
 
         <!-- ================= TAB 4: PLATFORM AUDIT ================= -->
         <div id="tab-content-audit" class="tab-pane hidden flex-col gap-4">
-          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg">
+          <div
+            class="bg-slate-surface border border-slate-800 rounded-xl overflow-hidden shadow-lg"
+          >
             <div
-              class="p-4 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between"
+              class="p-4 border-b border-slate-800 bg-slate-950/60 flex flex-col md:flex-row md:items-center justify-between gap-3"
             >
               <div>
                 <h2 class="text-sm font-mono font-bold text-white flex items-center gap-2">
-                  <span class="material-symbols-outlined text-purple-400 text-lg">security</span>
+                  <span class="material-symbols-outlined text-violet-400 text-lg">security</span>
                   <span>Platform Operator Security Audit Stream</span>
                 </h2>
                 <p class="text-xs font-mono text-slate-400 mt-0.5">
-                  Tamper-evident record of all platform-level governance and tenancy lifecycle
-                  actions.
+                  Every platform authentication, operator, advisory, and org lifecycle mutation.
                 </p>
               </div>
-              <button
-                onclick="fetchPlatformAuditLogs()"
-                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono flex items-center gap-1.5 transition"
-              >
-                <span class="material-symbols-outlined text-xs">refresh</span>
-                <span>Refresh Stream</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  id="audit-search-input"
+                  type="text"
+                  oninput="debouncedFetchAudit()"
+                  placeholder="Filter by email / target..."
+                  class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                />
+                <select
+                  id="audit-action-filter"
+                  onchange="
+                    auditPage = 1;
+                    fetchPlatformAuditLogs();
+                  "
+                  class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
+                >
+                  <option value="">All Actions</option>
+                  <option value="ADMIN_LOGIN">ADMIN_LOGIN</option>
+                  <option value="ADMIN_LOGIN_FAILED">ADMIN_LOGIN_FAILED</option>
+                  <option value="ADMIN_PASSWORD_CHANGED">ADMIN_PASSWORD_CHANGED</option>
+                  <option value="ORG_ACTIVE">ORG_ACTIVE</option>
+                  <option value="ORG_SUSPENDED">ORG_SUSPENDED</option>
+                  <option value="ORG_DEACTIVATED">ORG_DEACTIVATED</option>
+                  <option value="ORG_METADATA_UPDATE">ORG_METADATA_UPDATE</option>
+                  <option value="BROADCAST_CREATED">BROADCAST_CREATED</option>
+                  <option value="BROADCAST_DISMISSED">BROADCAST_DISMISSED</option>
+                  <option value="OPERATOR_CREATED">OPERATOR_CREATED</option>
+                  <option value="OPERATOR_UPDATED">OPERATOR_UPDATED</option>
+                </select>
+                <button
+                  onclick="fetchPlatformAuditLogs()"
+                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <span class="material-symbols-outlined text-xs">refresh</span>
+                  <span>Refresh</span>
+                </button>
+              </div>
             </div>
 
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs font-mono">
                 <thead>
-                  <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400">
+                  <tr class="bg-slate-950/90 border-b border-slate-800 text-slate-400">
                     <th class="p-3.5">TIMESTAMP</th>
                     <th class="p-3.5">OPERATOR</th>
                     <th class="p-3.5">ACTION</th>
                     <th class="p-3.5">TARGET</th>
-                    <th class="p-3.5">DETAILS / PARAMETERS</th>
+                    <th class="p-3.5">DETAILS</th>
                     <th class="p-3.5 text-right">IP ADDRESS</th>
                   </tr>
                 </thead>
@@ -669,15 +781,183 @@
                 </tbody>
               </table>
             </div>
+
+            <div
+              class="p-3 border-t border-slate-800 bg-slate-950 flex items-center justify-between text-xs font-mono text-slate-400"
+            >
+              <span id="audit-pagination-label">Page 1 of 1</span>
+              <div class="flex items-center gap-2">
+                <button
+                  id="btn-prev-audit"
+                  onclick="changeAuditPage(-1)"
+                  disabled
+                  class="px-3 py-1 rounded bg-slate-800 text-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  Prev
+                </button>
+                <button
+                  id="btn-next-audit"
+                  onclick="changeAuditPage(1)"
+                  disabled
+                  class="px-3 py-1 rounded bg-slate-800 text-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- ================= TAB 5: SYSTEM CONFIG ================= -->
+        <!-- ================= TAB 5: OPERATORS & SECURITY ================= -->
+        <div id="tab-content-operators" class="tab-pane hidden flex-col gap-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Operators Directory -->
+            <div
+              class="lg:col-span-2 bg-slate-surface border border-slate-800 rounded-xl overflow-hidden"
+            >
+              <div
+                class="p-4 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between"
+              >
+                <div>
+                  <h2 class="text-sm font-mono font-bold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-cyan-400 text-lg">badge</span>
+                    <span>Platform Super Admin &amp; Operator Access</span>
+                  </h2>
+                  <p class="text-xs font-mono text-slate-400 mt-0.5">
+                    Manage accounts authorized to access this Platform Console.
+                  </p>
+                </div>
+                <button
+                  onclick="fetchOperators()"
+                  class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white cursor-pointer"
+                >
+                  Refresh
+                </button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs font-mono">
+                  <thead>
+                    <tr class="bg-slate-950/80 border-b border-slate-800 text-slate-400">
+                      <th class="p-3">OPERATOR</th>
+                      <th class="p-3">ROLE</th>
+                      <th class="p-3">STATUS</th>
+                      <th class="p-3">LAST LOGIN</th>
+                      <th class="p-3 text-right">ACCESS</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operators-table-body" class="divide-y divide-slate-800/60">
+                    <tr>
+                      <td colspan="5" class="p-6 text-center text-slate-500">
+                        Loading operators...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right Column: Add Operator + Change My Password -->
+            <div class="space-y-6">
+              <div class="bg-slate-surface border border-slate-800 rounded-xl p-5">
+                <h3 class="text-sm font-mono font-bold text-white mb-3 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-emerald-400 text-lg">person_add</span>
+                  <span>Grant Platform Access</span>
+                </h3>
+                <form
+                  id="create-operator-form"
+                  onsubmit="handleCreateOperator(event)"
+                  class="space-y-3 text-xs font-mono"
+                >
+                  <input
+                    id="op-fullname"
+                    type="text"
+                    required
+                    placeholder="Full Name"
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500"
+                  />
+                  <input
+                    id="op-email"
+                    type="email"
+                    required
+                    placeholder="Email address"
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500"
+                  />
+                  <input
+                    id="op-password"
+                    type="password"
+                    required
+                    minlength="5"
+                    placeholder="Initial password (min 5 chars)"
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500"
+                  />
+                  <select
+                    id="op-role"
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="SUPER_ADMIN">SUPER_ADMIN (Full Governance)</option>
+                    <option value="PLATFORM_OPERATOR">
+                      PLATFORM_OPERATOR (Read &amp; Telemetry)
+                    </option>
+                    <option value="PLATFORM_AUDITOR">
+                      PLATFORM_AUDITOR (Read Audit &amp; Orgs)
+                    </option>
+                  </select>
+                  <button
+                    type="submit"
+                    class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition cursor-pointer"
+                  >
+                    Grant Access
+                  </button>
+                </form>
+              </div>
+
+              <div class="bg-slate-surface border border-slate-800 rounded-xl p-5">
+                <h3 class="text-sm font-mono font-bold text-white mb-3 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-amber-400 text-lg">password</span>
+                  <span>Rotate My Password</span>
+                </h3>
+                <form
+                  id="change-password-form"
+                  onsubmit="handleChangePassword(event)"
+                  class="space-y-3 text-xs font-mono"
+                >
+                  <input
+                    id="pwd-current"
+                    type="password"
+                    required
+                    placeholder="Current password"
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500"
+                  />
+                  <input
+                    id="pwd-next"
+                    type="password"
+                    required
+                    minlength="5"
+                    placeholder="New password (min 5 chars)"
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500"
+                  />
+                  <button
+                    type="submit"
+                    class="w-full py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition cursor-pointer"
+                  >
+                    Update Password
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= TAB 6: SYSTEM CONFIG ================= -->
         <div id="tab-content-config" class="tab-pane hidden flex-col gap-6">
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+          <div
+            id="config-summary-cards"
+            class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs"
+          ></div>
+          <div class="bg-slate-surface border border-slate-800 rounded-xl p-6">
             <h2 class="text-sm font-mono font-bold text-white mb-4 flex items-center gap-2">
               <span class="material-symbols-outlined text-cyan-400 text-lg">tune</span>
-              <span>Platform Runtime Configuration</span>
+              <span>Sanitized Runtime Configuration (Secrets Redacted)</span>
             </h2>
             <div
               id="config-json-viewer"
@@ -696,7 +976,7 @@
       class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <div
-        class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col glow-cyan"
+        class="bg-slate-surface border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col glow-cyan"
       >
         <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
           <div class="flex items-center gap-2.5">
@@ -707,7 +987,7 @@
           </div>
           <button
             onclick="closeTenantModal()"
-            class="text-slate-400 hover:text-white p-1 rounded-lg"
+            class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
           >
             <span class="material-symbols-outlined">close</span>
           </button>
@@ -716,14 +996,12 @@
         <div
           id="inspector-content"
           class="flex-1 overflow-y-auto custom-scrollbar space-y-4 font-mono text-xs pr-1"
-        >
-          <!-- Dynamically populated -->
-        </div>
+        ></div>
 
-        <div class="pt-4 border-t border-slate-800 flex justify-end">
+        <div class="pt-4 border-t border-slate-800 flex justify-end gap-2">
           <button
             onclick="closeTenantModal()"
-            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs transition"
+            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs transition cursor-pointer"
           >
             Close Inspector
           </button>
@@ -731,12 +1009,84 @@
       </div>
     </div>
 
-    <!-- MODAL: LIFECYCLE ACTION CONFIRMATION (SUSPEND / ACTIVATE / DEACTIVATE) -->
+    <!-- MODAL: EDIT ORGANISATION METADATA -->
+    <div
+      id="modal-edit-org"
+      class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-slate-surface border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl"
+      >
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+          <h3 class="font-display font-bold text-white text-base flex items-center gap-2">
+            <span class="material-symbols-outlined text-cyan-400 text-lg">edit</span>
+            <span>Edit Organisation Metadata</span>
+          </h3>
+          <button
+            onclick="closeEditOrgModal()"
+            class="text-slate-400 hover:text-white cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+        <form
+          id="edit-org-form"
+          onsubmit="handleEditOrgSubmit(event)"
+          class="space-y-4 font-mono text-xs"
+        >
+          <div>
+            <label class="block text-slate-400 mb-1">Organisation Legal Name</label>
+            <input
+              id="edit-org-name"
+              type="text"
+              required
+              minlength="2"
+              maxlength="150"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Organisation Type</label>
+            <select
+              id="edit-org-type"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+            >
+              <option value="CORPORATE">CORPORATE</option>
+              <option value="POLICE_JUDICIARY">POLICE_JUDICIARY</option>
+              <option value="GOVERNMENT">GOVERNMENT</option>
+              <option value="HEALTHCARE">HEALTHCARE</option>
+              <option value="EDUCATION">EDUCATION</option>
+              <option value="OTHER">OTHER</option>
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onclick="closeEditOrgModal()"
+              class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              id="edit-org-submit-btn"
+              type="submit"
+              class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition cursor-pointer"
+            >
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: LIFECYCLE ACTION CONFIRMATION -->
     <div
       id="modal-lifecycle-confirm"
       class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
     >
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div
+        class="bg-slate-surface border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl"
+      >
         <div class="flex items-center gap-3 mb-3">
           <div
             id="lifecycle-modal-icon"
@@ -754,9 +1104,10 @@
           </div>
         </div>
 
-        <p id="lifecycle-modal-desc" class="text-xs text-slate-300 leading-relaxed mb-4 font-mono">
-          Are you sure you want to change the operational lifecycle status of this tenant enclave?
-        </p>
+        <p
+          id="lifecycle-modal-desc"
+          class="text-xs text-slate-300 leading-relaxed mb-4 font-mono"
+        ></p>
 
         <div class="mb-4">
           <label class="block text-xs font-mono text-slate-400 mb-1"
@@ -773,14 +1124,14 @@
         <div class="flex items-center justify-end gap-3 pt-2">
           <button
             onclick="closeLifecycleModal()"
-            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-xs transition"
+            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-xs transition cursor-pointer"
           >
             Cancel
           </button>
           <button
             id="lifecycle-confirm-btn"
             onclick="executeLifecycleAction()"
-            class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-mono text-xs transition"
+            class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-mono text-xs transition cursor-pointer"
           >
             Confirm
           </button>
@@ -792,23 +1143,65 @@
     <script>
       let platformToken = localStorage.getItem('docuvault_platform_token');
       let currentAdmin = null;
+      let activeTabId = 'overview';
       let orgsPage = 1;
-      let orgsPageSize = 20;
+      const orgsPageSize = 20;
+      let auditPage = 1;
+      const auditPageSize = 25;
+      let orgsCache = new Map();
       let searchDebounceTimer = null;
+      let auditDebounceTimer = null;
       let pendingLifecycle = null;
+      let pendingEditOrgId = null;
 
-      // INITIALIZATION
       window.addEventListener('DOMContentLoaded', async () => {
         if (platformToken) {
           try {
             await verifyPlatformSession();
-          } catch (e) {
+          } catch {
             handleLogout();
           }
         } else {
           showLoginGateway();
         }
       });
+
+      function showPlatformToast(message, type = 'info') {
+        const stack = document.getElementById('platform-toast-stack');
+        if (!stack) return;
+        const palette =
+          type === 'error'
+            ? 'border-rose-700 bg-rose-950/95 text-rose-200'
+            : type === 'success'
+              ? 'border-emerald-700 bg-emerald-950/95 text-emerald-200'
+              : 'border-cyan-700 bg-slate-900/95 text-cyan-200';
+        const el = document.createElement('div');
+        el.className = `px-4 py-3 rounded-xl border ${palette} text-xs font-mono shadow-xl backdrop-blur transition-opacity`;
+        el.textContent = message;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 250);
+        }, 3800);
+      }
+
+      function togglePasswordField(inputId, iconId) {
+        const inp = document.getElementById(inputId);
+        const icon = document.getElementById(iconId);
+        if (!inp || !icon) return;
+        if (inp.type === 'password') {
+          inp.type = 'text';
+          icon.textContent = 'visibility_off';
+        } else {
+          inp.type = 'password';
+          icon.textContent = 'visibility';
+        }
+      }
+
+      function updateSyncStamp() {
+        const lbl = document.getElementById('last-synced-label');
+        if (lbl) lbl.textContent = `Synced: ${new Date().toLocaleTimeString()}`;
+      }
 
       function showLoginGateway() {
         document.getElementById('login-gateway-view').classList.remove('hidden');
@@ -821,7 +1214,9 @@
         document.getElementById('login-gateway-view').classList.add('hidden');
         document.getElementById('platform-dashboard-view').classList.remove('hidden');
         document.getElementById('admin-identity-pill').classList.remove('hidden');
+        document.getElementById('admin-identity-pill').classList.add('flex');
         document.getElementById('btn-logout').classList.remove('hidden');
+        document.getElementById('btn-logout').classList.add('flex');
 
         if (currentAdmin) {
           document.getElementById('display-admin-email').textContent = currentAdmin.email;
@@ -831,7 +1226,6 @@
         switchTab('overview');
       }
 
-      // SESSION VERIFICATION
       async function verifyPlatformSession() {
         const res = await fetch('/api/v1/platform/auth/me', {
           headers: { Authorization: `Bearer ${platformToken}` },
@@ -842,7 +1236,6 @@
         showDashboard();
       }
 
-      // LOGIN SUBMISSION
       async function handleLoginSubmit(e) {
         e.preventDefault();
         const alertBox = document.getElementById('login-alert-box');
@@ -861,16 +1254,18 @@
             body: JSON.stringify({ email, password }),
           });
 
-          const data = await res.json();
+          const data = await res.json().catch(() => null);
           if (!res.ok) {
-            throw new Error(data.error?.message || 'Authentication failed');
+            throw new Error(data?.error?.message || 'Authentication failed');
           }
 
           platformToken = data.data.accessToken;
           currentAdmin = data.data.admin;
           localStorage.setItem('docuvault_platform_token', platformToken);
+          document.getElementById('login-password').value = '';
 
           showDashboard();
+          showPlatformToast('Platform session authenticated.', 'success');
         } catch (err) {
           alertBox.textContent = err.message;
           alertBox.className =
@@ -889,31 +1284,35 @@
         showLoginGateway();
       }
 
-      // TAB NAVIGATION
       function switchTab(tabId) {
+        activeTabId = tabId;
         document.querySelectorAll('.tab-button').forEach((b) => {
           b.className =
-            'tab-button px-4 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent';
+            'tab-button px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent shrink-0 cursor-pointer';
         });
         document.querySelectorAll('.tab-pane').forEach((p) => p.classList.add('hidden'));
 
         const activeBtn = document.getElementById(`tab-btn-${tabId}`);
         if (activeBtn) {
           activeBtn.className =
-            'tab-button active px-4 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition bg-cyan-950/80 text-cyan-300 border border-cyan-800';
+            'tab-button active px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-2 transition bg-cyan-950/80 text-cyan-300 border border-cyan-800 shrink-0 cursor-pointer';
         }
 
         const activePane = document.getElementById(`tab-content-${tabId}`);
         if (activePane) activePane.classList.remove('hidden');
 
-        if (tabId === 'overview') fetchOverview();
-        if (tabId === 'tenancies') fetchOrganisations();
-        if (tabId === 'broadcasts') fetchBroadcasts();
-        if (tabId === 'audit') fetchPlatformAuditLogs();
-        if (tabId === 'config') fetchPlatformConfig();
+        refreshActiveTab();
       }
 
-      // FETCH OVERVIEW METRICS
+      function refreshActiveTab() {
+        if (activeTabId === 'overview') fetchOverview();
+        if (activeTabId === 'tenancies') fetchOrganisations();
+        if (activeTabId === 'broadcasts') fetchBroadcasts();
+        if (activeTabId === 'audit') fetchPlatformAuditLogs();
+        if (activeTabId === 'operators') fetchOperators();
+        if (activeTabId === 'config') fetchPlatformConfig();
+      }
+
       async function fetchOverview() {
         try {
           const res = await fetch('/api/v1/platform/overview', {
@@ -941,14 +1340,32 @@
           document.getElementById('metric-total-signatures').textContent = data.signatures;
           document.getElementById('metric-total-audit').textContent = data.auditEvents;
 
-          document.getElementById('env-badge').textContent = data.platform.environment;
-          document.getElementById('uptime-badge').textContent = `${data.platform.uptimeSeconds}s`;
+          if (data.database) {
+            document.getElementById('telemetry-db-version').textContent =
+              `PostgreSQL ${data.database.postgresVersion || ''}`;
+            document.getElementById('telemetry-db-pool').innerHTML =
+              `<span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Connected • ${data.database.latencyMs}ms • Pool ${data.database.poolTotal}/${data.database.poolMax} (${data.database.poolIdle} idle)</span>`;
+          }
+          if (data.storage) {
+            document.getElementById('telemetry-storage-driver').textContent =
+              `Driver: ${String(data.storage.driver || 'local').toUpperCase()}`;
+            document.getElementById('telemetry-storage-limit').innerHTML =
+              `<span class="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400"></span><span>Max ${data.storage.maxUploadMb} MB • SHA-256 Verified</span>`;
+          }
+          if (data.platform) {
+            document.getElementById('telemetry-node-runtime').textContent =
+              `Node ${data.platform.nodeVersion || ''} • ${data.platform.memoryRssMb || 0} MB RSS`;
+            document.getElementById('env-badge').textContent = data.platform.environment;
+            document.getElementById('uptime-badge').textContent = `${data.platform.uptimeSeconds}s`;
+            document.getElementById('api-version-badge').textContent =
+              data.platform.apiVersion || '1.0.0-platform';
+          }
+          updateSyncStamp();
         } catch (e) {
           console.error('Failed to load overview:', e);
         }
       }
 
-      // ORGANISATIONS DIRECTORY
       function debouncedFetchOrgs() {
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = setTimeout(() => {
@@ -975,12 +1392,18 @@
           const res = await fetch(`/api/v1/platform/organizations?${query.toString()}`, {
             headers: { Authorization: `Bearer ${platformToken}` },
           });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `HTTP ${res.status}`);
+          }
           const { data } = await res.json();
+          orgsCache = new Map(data.items.map((item) => [item.id, item]));
 
           document.getElementById('orgs-pagination-label').textContent =
-            `Page ${data.page} of ${data.totalPages} (${data.total} total organisations)`;
+            `Page ${data.page} of ${data.totalPages} (${data.total} organisations)`;
           document.getElementById('btn-prev-orgs').disabled = data.page <= 1;
           document.getElementById('btn-next-orgs').disabled = data.page >= data.totalPages;
+          updateSyncStamp();
 
           if (data.items.length === 0) {
             tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-500">No organisations matching criteria</td></tr>`;
@@ -997,7 +1420,7 @@
                     : `<span class="px-2 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-800 text-[10px] font-bold">DEACTIVATED</span>`;
 
               return `
-              <tr class="hover:bg-slate-950/40 transition">
+              <tr class="hover:bg-slate-950/50 transition">
                 <td class="p-3.5">
                   <div class="font-bold text-white">${escapeHtml(o.name)}</div>
                   <div class="text-[10px] text-slate-500">${o.id}</div>
@@ -1014,22 +1437,27 @@
                 <td class="p-3.5 text-right space-x-1.5 whitespace-nowrap">
                   <button
                     onclick="inspectTenant('${o.id}')"
-                    class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition text-[11px]"
-                    title="Inspect Details"
+                    class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition text-[11px] cursor-pointer"
                   >
                     Inspect
+                  </button>
+                  <button
+                    onclick="openEditOrgModal('${o.id}')"
+                    class="px-2 py-1 rounded bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-300 border border-cyan-800/80 transition text-[11px] cursor-pointer"
+                  >
+                    Edit
                   </button>
                   ${
                     o.status === 'ACTIVE'
                       ? `<button
-                           onclick="promptLifecycleAction('${o.id}', '${escapeHtml(o.name)}', 'SUSPEND')"
-                           class="px-2 py-1 rounded bg-amber-950/80 hover:bg-amber-900 text-amber-300 border border-amber-800 text-[11px] transition"
+                           onclick="promptLifecycleAction('${o.id}', 'SUSPEND')"
+                           class="px-2 py-1 rounded bg-amber-950/80 hover:bg-amber-900 text-amber-300 border border-amber-800 text-[11px] transition cursor-pointer"
                          >
                            Suspend
                          </button>`
                       : `<button
-                           onclick="promptLifecycleAction('${o.id}', '${escapeHtml(o.name)}', 'ACTIVATE')"
-                           class="px-2 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] transition"
+                           onclick="promptLifecycleAction('${o.id}', 'ACTIVATE')"
+                           class="px-2 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] transition cursor-pointer"
                          >
                            Activate
                          </button>`
@@ -1037,8 +1465,8 @@
                   ${
                     o.status !== 'DEACTIVATED'
                       ? `<button
-                           onclick="promptLifecycleAction('${o.id}', '${escapeHtml(o.name)}', 'DEACTIVATE')"
-                           class="px-2 py-1 rounded bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800 text-[11px] transition"
+                           onclick="promptLifecycleAction('${o.id}', 'DEACTIVATE')"
+                           class="px-2 py-1 rounded bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800 text-[11px] transition cursor-pointer"
                          >
                            Deactivate
                          </button>`
@@ -1050,11 +1478,10 @@
             })
             .join('');
         } catch (e) {
-          tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-rose-400">Failed to load organisations: ${e.message}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-rose-400">Failed to load organisations: ${escapeHtml(e.message)}</td></tr>`;
         }
       }
 
-      // INSPECT TENANT MODAL
       async function inspectTenant(id) {
         const modal = document.getElementById('modal-tenant-details');
         const container = document.getElementById('inspector-content');
@@ -1065,15 +1492,20 @@
           const res = await fetch(`/api/v1/platform/organizations/${id}`, {
             headers: { Authorization: `Bearer ${platformToken}` },
           });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `HTTP ${res.status}`);
+          }
           const { data: o } = await res.json();
           document.getElementById('inspector-org-name').textContent = o.name;
 
           container.innerHTML = `
             <div class="grid grid-cols-2 gap-3 bg-slate-950 p-3 rounded-lg border border-slate-800">
               <div><span class="text-slate-500">ID:</span> <span class="text-slate-200">${o.id}</span></div>
-              <div><span class="text-slate-500">Category:</span> <span class="text-slate-200">${o.orgType}</span></div>
-              <div><span class="text-slate-500">Status:</span> <span class="font-bold text-cyan-400">${o.status}</span></div>
+              <div><span class="text-slate-500">Category:</span> <span class="text-slate-200">${escapeHtml(o.orgType)}</span></div>
+              <div><span class="text-slate-500">Status:</span> <span class="font-bold text-cyan-400">${escapeHtml(o.status)}</span></div>
               <div><span class="text-slate-500">Created:</span> <span class="text-slate-200">${new Date(o.createdAt).toLocaleString()}</span></div>
+              <div><span class="text-slate-500">Users:</span> <span class="text-slate-200">${o.usersCount?.total ?? 0} total (${o.usersCount?.active ?? 0} active)</span></div>
             </div>
 
             <div>
@@ -1091,7 +1523,7 @@
             <div>
               <div class="text-slate-400 font-bold mb-1.5 flex items-center gap-1">
                 <span class="material-symbols-outlined text-sm">schema</span>
-                <span>Configured Departments (${o.departments.length})</span>
+                <span>Departments (${o.departments.length})</span>
               </div>
               <div class="bg-slate-950 p-2 rounded-lg border border-slate-800 divide-y divide-slate-800/40 max-h-36 overflow-y-auto custom-scrollbar">
                 ${o.departments.map((d) => `<div class="p-1.5 flex justify-between"><span>[${escapeHtml(d.code)}] ${escapeHtml(d.name)}</span><span class="text-slate-500">${d.userCount} users</span></div>`).join('') || '<div class="p-2 text-slate-500">No departments configured</div>'}
@@ -1104,12 +1536,12 @@
                 <span>Clearance Positions (${o.positions.length})</span>
               </div>
               <div class="bg-slate-950 p-2 rounded-lg border border-slate-800 divide-y divide-slate-800/40 max-h-36 overflow-y-auto custom-scrollbar">
-                ${o.positions.map((p) => `<div class="p-1.5 flex justify-between"><span>${escapeHtml(p.title)}</span><span class="text-cyan-400">Clearance Lvl ${p.clearanceLevel} (${p.deptScope})</span></div>`).join('') || '<div class="p-2 text-slate-500">No positions configured</div>'}
+                ${o.positions.map((p) => `<div class="p-1.5 flex justify-between"><span>${escapeHtml(p.title)}</span><span class="text-cyan-400">Level ${p.clearanceLevel} (${escapeHtml(p.deptScope)})</span></div>`).join('') || '<div class="p-2 text-slate-500">No positions configured</div>'}
               </div>
             </div>
           `;
         } catch (e) {
-          container.innerHTML = `<div class="p-6 text-center text-rose-400">Failed to load tenant details: ${e.message}</div>`;
+          container.innerHTML = `<div class="p-6 text-center text-rose-400">Failed to load tenant details: ${escapeHtml(e.message)}</div>`;
         }
       }
 
@@ -1117,8 +1549,60 @@
         document.getElementById('modal-tenant-details').classList.add('hidden');
       }
 
-      // LIFECYCLE ACTION (SUSPEND / ACTIVATE / DEACTIVATE)
-      function promptLifecycleAction(id, name, action) {
+      function openEditOrgModal(id) {
+        const org = orgsCache.get(id);
+        if (!org) return;
+        pendingEditOrgId = id;
+        document.getElementById('edit-org-name').value = org.name || '';
+        const typeSelect = document.getElementById('edit-org-type');
+        const hasOpt = Array.from(typeSelect.options).some((o) => o.value === org.orgType);
+        typeSelect.value = hasOpt ? org.orgType : 'OTHER';
+        document.getElementById('modal-edit-org').classList.remove('hidden');
+      }
+
+      function closeEditOrgModal() {
+        document.getElementById('modal-edit-org').classList.add('hidden');
+        pendingEditOrgId = null;
+      }
+
+      async function handleEditOrgSubmit(e) {
+        e.preventDefault();
+        if (!pendingEditOrgId) return;
+        const name = document.getElementById('edit-org-name').value.trim();
+        const orgType = document.getElementById('edit-org-type').value;
+        const btn = document.getElementById('edit-org-submit-btn');
+        btn.disabled = true;
+
+        try {
+          const res = await fetch(`/api/v1/platform/organizations/${pendingEditOrgId}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${platformToken}`,
+            },
+            body: JSON.stringify({ name, orgType }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(data?.error?.message || 'Update failed');
+          closeEditOrgModal();
+          fetchOrganisations();
+          showPlatformToast('Organisation metadata updated.', 'success');
+        } catch (err) {
+          showPlatformToast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      const LIFECYCLE_STATUS_MAP = {
+        SUSPEND: 'SUSPENDED',
+        ACTIVATE: 'ACTIVE',
+        DEACTIVATE: 'DEACTIVATED',
+      };
+
+      function promptLifecycleAction(id, action) {
+        const org = orgsCache.get(id);
+        const name = org?.name || 'Organisation';
         pendingLifecycle = { id, name, action };
         const modal = document.getElementById('modal-lifecycle-confirm');
         const titleEl = document.getElementById('lifecycle-modal-title');
@@ -1133,28 +1617,28 @@
         if (action === 'SUSPEND') {
           titleEl.textContent = 'Suspend Tenant Organisation';
           descEl.textContent =
-            'Suspending this organisation immediately blocks all users and administrators within this enclave from logging in and accessing any documents or APIs.';
+            'Suspending this organisation immediately blocks all users and administrators within this enclave from logging in and accessing documents.';
           confirmBtn.textContent = 'Suspend Enclave';
           confirmBtn.className =
-            'px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-mono text-xs transition';
+            'px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-mono text-xs transition cursor-pointer';
           iconContainer.className =
             'p-2.5 rounded-xl bg-amber-950/80 border border-amber-800 text-amber-400';
         } else if (action === 'ACTIVATE') {
           titleEl.textContent = 'Reactivate Tenant Organisation';
           descEl.textContent =
-            'Reactivating will immediately restore full login access, document viewing, and administrative workflows for this organisation.';
+            'Reactivating immediately restores full login access, document viewing, and administrative workflows for this organisation.';
           confirmBtn.textContent = 'Activate Enclave';
           confirmBtn.className =
-            'px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold font-mono text-xs transition';
+            'px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold font-mono text-xs transition cursor-pointer';
           iconContainer.className =
             'p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-400';
         } else if (action === 'DEACTIVATE') {
-          titleEl.textContent = 'Deactivate / Decommission Tenant';
+          titleEl.textContent = 'Deactivate Tenant Enclave';
           descEl.textContent =
-            'Deactivating formally retires this tenant enclave according to data retention compliance policies. User access is permanently halted.';
+            'Deactivating formally retires this tenant enclave according to retention policies. User access is halted.';
           confirmBtn.textContent = 'Deactivate Enclave';
           confirmBtn.className =
-            'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold font-mono text-xs transition';
+            'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold font-mono text-xs transition cursor-pointer';
           iconContainer.className =
             'p-2.5 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-400';
         }
@@ -1170,6 +1654,7 @@
       async function executeLifecycleAction() {
         if (!pendingLifecycle) return;
         const { id, action } = pendingLifecycle;
+        const targetStatus = LIFECYCLE_STATUS_MAP[action] || action;
         const reason = document.getElementById('lifecycle-reason-input').value.trim();
         const confirmBtn = document.getElementById('lifecycle-confirm-btn');
         confirmBtn.disabled = true;
@@ -1181,32 +1666,37 @@
               'Content-Type': 'application/json',
               Authorization: `Bearer ${platformToken}`,
             },
-            body: JSON.stringify({ status: action, reason }),
+            body: JSON.stringify({ status: targetStatus, reason: reason || undefined }),
           });
 
           if (!res.ok) {
-            const err = await res.json();
+            const err = await res.json().catch(() => ({}));
             throw new Error(err.error?.message || 'Action failed');
           }
 
           closeLifecycleModal();
           fetchOrganisations();
           fetchOverview();
+          showPlatformToast(`Organisation status updated to ${targetStatus}.`, 'success');
         } catch (e) {
-          alert('Lifecycle Action Error: ' + e.message);
+          showPlatformToast('Lifecycle Action Error: ' + e.message, 'error');
         } finally {
           confirmBtn.disabled = false;
         }
       }
 
-      // BROADCAST NOTICES
       async function fetchBroadcasts() {
         const list = document.getElementById('broadcasts-list');
         try {
           const res = await fetch('/api/v1/platform/broadcast', {
             headers: { Authorization: `Bearer ${platformToken}` },
           });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `HTTP ${res.status}`);
+          }
           const { data } = await res.json();
+          updateSyncStamp();
 
           if (data.length === 0) {
             list.innerHTML = `<div class="p-8 text-center text-slate-500 font-mono text-xs">No broadcast notices published</div>`;
@@ -1231,7 +1721,7 @@
               return `
               <div class="p-4 rounded-xl border ${borderCls} flex items-start justify-between gap-4 font-mono">
                 <div class="space-y-1">
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeCls}">${n.severity}</span>
                     <span class="font-bold text-white text-xs">${escapeHtml(n.title)}</span>
                     <span class="text-[10px] text-slate-500">${new Date(n.createdAt).toLocaleString()}</span>
@@ -1242,7 +1732,7 @@
                   n.isActive
                     ? `<button
                          onclick="dismissNotice('${n.id}')"
-                         class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition whitespace-nowrap"
+                         class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition whitespace-nowrap cursor-pointer"
                        >
                          Dismiss
                        </button>`
@@ -1253,7 +1743,7 @@
             })
             .join('');
         } catch (e) {
-          list.innerHTML = `<div class="p-4 text-center text-rose-400">Failed to load notices: ${e.message}</div>`;
+          list.innerHTML = `<div class="p-4 text-center text-rose-400">Failed to load notices: ${escapeHtml(e.message)}</div>`;
         }
       }
 
@@ -1274,37 +1764,71 @@
           });
 
           if (!res.ok) {
-            const err = await res.json();
+            const err = await res.json().catch(() => ({}));
             throw new Error(err.error?.message || 'Publish failed');
           }
 
           document.getElementById('broadcast-form').reset();
           fetchBroadcasts();
+          showPlatformToast('Advisory notice published.', 'success');
         } catch (err) {
-          alert('Broadcast failed: ' + err.message);
+          showPlatformToast('Broadcast failed: ' + err.message, 'error');
         }
       }
 
       async function dismissNotice(id) {
         try {
-          await fetch(`/api/v1/platform/broadcast/${id}`, {
+          const res = await fetch(`/api/v1/platform/broadcast/${id}`, {
             method: 'DELETE',
             headers: { Authorization: `Bearer ${platformToken}` },
           });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `HTTP ${res.status}`);
+          }
           fetchBroadcasts();
+          showPlatformToast('Advisory notice dismissed.', 'info');
         } catch (e) {
-          alert('Dismiss failed: ' + e.message);
+          showPlatformToast('Dismiss failed: ' + e.message, 'error');
         }
       }
 
-      // PLATFORM AUDIT LOGS
+      function debouncedFetchAudit() {
+        clearTimeout(auditDebounceTimer);
+        auditDebounceTimer = setTimeout(() => {
+          auditPage = 1;
+          fetchPlatformAuditLogs();
+        }, 300);
+      }
+
+      function changeAuditPage(delta) {
+        auditPage += delta;
+        fetchPlatformAuditLogs();
+      }
+
       async function fetchPlatformAuditLogs() {
         const tbody = document.getElementById('platform-audit-table-body');
+        const actionFilter = document.getElementById('audit-action-filter')?.value || '';
+        const qFilter = document.getElementById('audit-search-input')?.value.trim() || '';
         try {
-          const res = await fetch('/api/v1/platform/audit?pageSize=50', {
+          const query = new URLSearchParams({ page: auditPage, pageSize: auditPageSize });
+          if (actionFilter) query.append('action', actionFilter);
+          if (qFilter) query.append('q', qFilter);
+
+          const res = await fetch(`/api/v1/platform/audit?${query.toString()}`, {
             headers: { Authorization: `Bearer ${platformToken}` },
           });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `HTTP ${res.status}`);
+          }
           const { data } = await res.json();
+          updateSyncStamp();
+
+          document.getElementById('audit-pagination-label').textContent =
+            `Page ${data.page} of ${data.totalPages} (${data.total} events)`;
+          document.getElementById('btn-prev-audit').disabled = data.page <= 1;
+          document.getElementById('btn-next-audit').disabled = data.page >= data.totalPages;
 
           if (data.items.length === 0) {
             tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500">No platform audit events recorded</td></tr>`;
@@ -1315,10 +1839,10 @@
             .map((log) => {
               return `
               <tr class="hover:bg-slate-950/40 transition">
-                <td class="p-3.5 text-slate-400">${new Date(log.createdAt).toLocaleString()}</td>
+                <td class="p-3.5 text-slate-400 whitespace-nowrap">${new Date(log.createdAt).toLocaleString()}</td>
                 <td class="p-3.5 text-white font-semibold">${escapeHtml(log.adminEmail)}</td>
                 <td class="p-3.5">
-                  <span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-bold">
+                  <span class="px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-800 text-[10px] font-bold">
                     ${escapeHtml(log.action)}
                   </span>
                 </td>
@@ -1332,18 +1856,162 @@
             })
             .join('');
         } catch (e) {
-          tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-rose-400">Failed to load platform audit: ${e.message}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-rose-400">Failed to load platform audit: ${escapeHtml(e.message)}</td></tr>`;
         }
       }
 
-      // PLATFORM CONFIG VIEWER
+      async function fetchOperators() {
+        const tbody = document.getElementById('operators-table-body');
+        try {
+          const res = await fetch('/api/v1/platform/operators', {
+            headers: { Authorization: `Bearer ${platformToken}` },
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `HTTP ${res.status}`);
+          }
+          const { data } = await res.json();
+          updateSyncStamp();
+
+          tbody.innerHTML = data
+            .map((op) => {
+              const isSelf = currentAdmin && op.id === currentAdmin.id;
+              return `
+              <tr class="hover:bg-slate-950/40 transition">
+                <td class="p-3">
+                  <div class="font-bold text-white">${escapeHtml(op.fullName)} ${isSelf ? '<span class="text-[10px] text-cyan-400">(You)</span>' : ''}</div>
+                  <div class="text-[11px] text-slate-400">${escapeHtml(op.email)}</div>
+                </td>
+                <td class="p-3">
+                  <span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700 text-[10px] font-bold">${escapeHtml(op.role)}</span>
+                </td>
+                <td class="p-3">
+                  ${
+                    op.isActive
+                      ? '<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold">ACTIVE</span>'
+                      : '<span class="px-2 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-800 text-[10px] font-bold">DISABLED</span>'
+                  }
+                </td>
+                <td class="p-3 text-slate-400">${op.lastLoginAt ? new Date(op.lastLoginAt).toLocaleString() : 'Never'}</td>
+                <td class="p-3 text-right">
+                  ${
+                    isSelf
+                      ? '<span class="text-[10px] text-slate-500">Active Session</span>'
+                      : `<button
+                           onclick="toggleOperatorActive('${op.id}', ${!op.isActive})"
+                           class="px-2.5 py-1 rounded ${op.isActive ? 'bg-rose-950/80 text-rose-300 border-rose-800 hover:bg-rose-900' : 'bg-emerald-950/80 text-emerald-300 border-emerald-800 hover:bg-emerald-900'} border text-[11px] cursor-pointer"
+                         >
+                           ${op.isActive ? 'Revoke' : 'Enable'}
+                         </button>`
+                  }
+                </td>
+              </tr>`;
+            })
+            .join('');
+        } catch (e) {
+          tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-rose-400">${escapeHtml(e.message)}</td></tr>`;
+        }
+      }
+
+      async function handleCreateOperator(e) {
+        e.preventDefault();
+        const fullName = document.getElementById('op-fullname').value.trim();
+        const email = document.getElementById('op-email').value.trim();
+        const password = document.getElementById('op-password').value;
+        const role = document.getElementById('op-role').value;
+
+        try {
+          const res = await fetch('/api/v1/platform/operators', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${platformToken}`,
+            },
+            body: JSON.stringify({ fullName, email, password, role }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(data?.error?.message || 'Failed to add operator');
+          document.getElementById('create-operator-form').reset();
+          fetchOperators();
+          showPlatformToast(`Platform access granted to ${email}.`, 'success');
+        } catch (err) {
+          showPlatformToast(err.message, 'error');
+        }
+      }
+
+      async function toggleOperatorActive(id, nextActive) {
+        try {
+          const res = await fetch(`/api/v1/platform/operators/${id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${platformToken}`,
+            },
+            body: JSON.stringify({ isActive: nextActive }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(data?.error?.message || 'Update failed');
+          fetchOperators();
+          showPlatformToast(`Operator access ${nextActive ? 'enabled' : 'revoked'}.`, 'success');
+        } catch (err) {
+          showPlatformToast(err.message, 'error');
+        }
+      }
+
+      async function handleChangePassword(e) {
+        e.preventDefault();
+        const currentPassword = document.getElementById('pwd-current').value;
+        const newPassword = document.getElementById('pwd-next').value;
+        try {
+          const res = await fetch('/api/v1/platform/auth/change-password', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${platformToken}`,
+            },
+            body: JSON.stringify({ currentPassword, newPassword }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(data?.error?.message || 'Password update failed');
+          document.getElementById('change-password-form').reset();
+          showPlatformToast('Platform operator password updated.', 'success');
+        } catch (err) {
+          showPlatformToast(err.message, 'error');
+        }
+      }
+
       async function fetchPlatformConfig() {
         const viewer = document.getElementById('config-json-viewer');
+        const cards = document.getElementById('config-summary-cards');
         try {
           const res = await fetch('/api/v1/platform/config', {
             headers: { Authorization: `Bearer ${platformToken}` },
           });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `HTTP ${res.status}`);
+          }
           const { data } = await res.json();
+          updateSyncStamp();
+          if (cards) {
+            cards.innerHTML = `
+              <div class="bg-slate-surface border border-slate-800 rounded-xl p-4">
+                <div class="text-slate-500 text-[10px]">STORAGE DRIVER</div>
+                <div class="text-white font-bold text-sm mt-1">${escapeHtml(String(data.storage?.provider || 'local').toUpperCase())}</div>
+                <div class="text-slate-400 text-[11px] mt-1">Bucket: ${escapeHtml(data.storage?.bucket || '—')}</div>
+              </div>
+              <div class="bg-slate-surface border border-slate-800 rounded-xl p-4">
+                <div class="text-slate-500 text-[10px]">GOOGLE OAUTH 2.0</div>
+                <div class="text-white font-bold text-sm mt-1">${data.authentication?.googleOAuthEnabled ? 'Configured & Live' : 'Not Configured'}</div>
+                <div class="text-slate-400 text-[11px] mt-1">CORS Restricted: ${data.authentication?.corsOriginConfigured ? 'Yes' : 'Default'}</div>
+              </div>
+              <div class="bg-slate-surface border border-slate-800 rounded-xl p-4">
+                <div class="text-slate-500 text-[10px]">CRYPTOGRAPHY</div>
+                <div class="text-white font-bold text-sm mt-1">${escapeHtml(data.security?.signatureAlgorithm || 'Ed25519')}</div>
+                <div class="text-slate-400 text-[11px] mt-1">${escapeHtml(data.security?.hashAlgorithm || 'SHA-256')}</div>
+              </div>
+            `;
+          }
           viewer.innerHTML = `<pre class="leading-relaxed">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
         } catch (e) {
           viewer.textContent = 'Failed to load configuration: ' + e.message;
@@ -1351,7 +2019,7 @@
       }
 
       function escapeHtml(str) {
-        if (!str) return '';
+        if (str === null || str === undefined) return '';
         return String(str)
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')

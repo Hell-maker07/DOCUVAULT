@@ -1,9 +1,20 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { config } from '../../config/env.js';
+import { withTransaction } from '../../config/db.js';
 import AppError from '../../utils/AppError.js';
-import { writeAudit } from '../audit/auditWriter.js';
-import { findUserByEmail, findUserProfileById, findPermissionsByPositionId } from './repo.js';
+import { appendAudit, writeAudit } from '../audit/auditWriter.js';
+import {
+  findUserByEmail,
+  findUserProfileById,
+  findPermissionsByPositionId,
+  countRecentFailedLogins,
+  incrementTokenVersion,
+  updatePasswordAndBumpTokenVersion,
+} from './repo.js';
+
+// Pre-computed dummy hash so non-existent emails spend comparable CPU time during login
+const DUMMY_HASH = bcrypt.hashSync('docuvault-timing-dummy-password-do-not-use', 10);
 
 /**
  * Authenticates user credentials and issues a JWT token.
@@ -17,22 +28,32 @@ import { findUserByEmail, findUserProfileById, findPermissionsByPositionId } fro
 export async function login({ email, password }, ip = null) {
   const user = await findUserByEmail(email);
 
-  // User does not exist
-  if (!user) {
-    throw new AppError('Invalid email or password', 401, 'UNAUTHENTICATED');
+  // Per-account brute-force protection before password comparison
+  if (user && user.is_active) {
+    const failedCount = await countRecentFailedLogins(user.id, 15);
+    if (failedCount >= 5) {
+      throw new AppError(
+        'Too many failed login attempts. Please wait 15 minutes before trying again.',
+        429,
+        'RATE_LIMITED',
+      );
+    }
   }
 
-  // User exists but has been deactivated
-  if (!user.is_active) {
-    await writeAudit({
-      orgId: user.org_id,
-      actorId: user.id,
-      action: 'LOGIN_FAILED',
-      outcome: 'FAILED',
-      details: { reason: 'ACCOUNT_DEACTIVATED' },
-      ip,
-    }).catch((err) => console.error('Audit write error on login failure:', err));
+  // Always execute bcrypt.compare to mitigate timing user enumeration
+  const passwordValid = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
 
+  if (!user || !user.is_active) {
+    if (user && !user.is_active) {
+      await writeAudit({
+        orgId: user.org_id,
+        actorId: user.id,
+        action: 'LOGIN_FAILED',
+        outcome: 'FAILED',
+        details: { reason: 'ACCOUNT_DEACTIVATED' },
+        ip,
+      }).catch((err) => console.error('Audit write error on login failure:', err));
+    }
     throw new AppError('Invalid email or password', 401, 'UNAUTHENTICATED');
   }
 
@@ -45,9 +66,7 @@ export async function login({ email, password }, ip = null) {
     );
   }
 
-  // Check password hash
-  const isValid = await bcrypt.compare(password, user.password_hash);
-  if (!isValid) {
+  if (!passwordValid) {
     await writeAudit({
       orgId: user.org_id,
       actorId: user.id,
@@ -69,8 +88,12 @@ export async function login({ email, password }, ip = null) {
     ip,
   }).catch((err) => console.error('Audit write error on login success:', err));
 
-  // Generate 1-hour JWT token
-  const accessToken = jwt.sign({ sub: user.id }, config.JWT_SECRET, { expiresIn: '1h' });
+  // Generate 1-hour JWT token bound to current token_version
+  const accessToken = jwt.sign(
+    { sub: user.id, tv: Number(user.token_version ?? 0) },
+    config.JWT_SECRET,
+    { expiresIn: '1h' },
+  );
 
   return {
     accessToken,
@@ -82,6 +105,52 @@ export async function login({ email, password }, ip = null) {
       positionId: user.position_id,
     },
   };
+}
+
+/**
+ * Revokes all active access tokens for a user by bumping token_version.
+ * @param {string} userId
+ */
+export async function logout(userId) {
+  await incrementTokenVersion(userId);
+  return { loggedOut: true };
+}
+
+/**
+ * Changes the authenticated user's password and revokes all prior access tokens.
+ */
+export async function changePassword({ user, currentPassword, newPassword, ip = null }) {
+  const record = await findUserByEmail(user.email);
+  if (!record || !record.is_active) {
+    throw new AppError('User not found or inactive', 401, 'UNAUTHENTICATED');
+  }
+
+  const matches = await bcrypt.compare(currentPassword, record.password_hash);
+  if (!matches) {
+    throw new AppError('Current password is incorrect', 401, 'UNAUTHENTICATED');
+  }
+
+  const newHash = await bcrypt.hash(newPassword, 10);
+  const newTokenVersion = await withTransaction(async (tx) => {
+    const updated = await updatePasswordAndBumpTokenVersion(user.id, newHash, tx);
+    await appendAudit(tx, {
+      orgId: user.orgId,
+      actorId: user.id,
+      action: 'ADMIN_CHANGE',
+      entityType: 'USER',
+      entityId: user.id,
+      outcome: 'ALLOWED',
+      details: { action: 'PASSWORD_CHANGE' },
+      ip,
+    });
+    return updated?.token_version ?? 1;
+  });
+
+  const accessToken = jwt.sign({ sub: user.id, tv: Number(newTokenVersion) }, config.JWT_SECRET, {
+    expiresIn: '1h',
+  });
+
+  return { accessToken };
 }
 
 /**

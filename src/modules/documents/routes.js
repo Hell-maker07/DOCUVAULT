@@ -1,14 +1,16 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { authenticate } from '../../middlewares/auth.js';
-import { authorizeDocument } from '../../middlewares/authorize.js';
+import { authorizeDocument, requirePermission } from '../../middlewares/authorize.js';
 import { fileUpload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
+import { heavyOpRateLimiter } from '../../middlewares/rateLimit.js';
 import {
   uploadVersionBodySchema,
   searchDocumentsQuerySchema,
   documentIdParamSchema,
   documentVersionParamSchema,
+  minVersionsQuerySchema,
 } from './schema.js';
 import {
   uploadVersionHandler,
@@ -27,18 +29,31 @@ const router = Router();
 router.get(
   '/',
   authenticate,
+  requirePermission('VIEW'),
   validate(searchDocumentsQuerySchema, 'query'),
   asyncHandler(searchDocumentsHandler),
 );
 
-// DE-05 Analytics routes
+// DE-05 Analytics routes (scoped & permission-checked)
 router.get(
   '/stats/dept-classification',
   authenticate,
+  requirePermission('VIEW'),
   asyncHandler(getDeptClassificationStatsHandler),
 );
-router.get('/stats/multi-versions', authenticate, asyncHandler(getMultiVersionDocsHandler));
-router.get('/stats/ranked-positions', authenticate, asyncHandler(getRankedPositionsHandler));
+router.get(
+  '/stats/multi-versions',
+  authenticate,
+  requirePermission('VIEW'),
+  validate(minVersionsQuerySchema, 'query'),
+  asyncHandler(getMultiVersionDocsHandler),
+);
+router.get(
+  '/stats/ranked-positions',
+  authenticate,
+  requirePermission('AUDIT'),
+  asyncHandler(getRankedPositionsHandler),
+);
 
 // Get document metadata, version history, and signatures (request 17)
 router.get(
@@ -53,6 +68,7 @@ router.get(
 router.post(
   '/:id/versions',
   authenticate,
+  heavyOpRateLimiter,
   fileUpload({ fieldName: 'file', required: true }),
   validate(documentIdParamSchema, 'params'),
   validate(uploadVersionBodySchema, 'body'),

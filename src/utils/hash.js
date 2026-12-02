@@ -89,9 +89,26 @@ export function canonicalJson(val) {
   if (val === null || typeof val !== 'object') {
     return JSON.stringify(val);
   }
-  if (Array.isArray(val)) {
-    return '[' + val.map((v) => canonicalJson(v)).join(',') + ']';
+  if (typeof val.toJSON === 'function') {
+    return canonicalJson(val.toJSON());
   }
-  const keys = Object.keys(val).sort();
+  if (Array.isArray(val)) {
+    return (
+      '[' +
+      val
+        .map((v) =>
+          v === undefined || typeof v === 'function' || typeof v === 'symbol'
+            ? 'null'
+            : canonicalJson(v),
+        )
+        .join(',') +
+      ']'
+    );
+  }
+  const keys = Object.keys(val)
+    .filter(
+      (k) => val[k] !== undefined && typeof val[k] !== 'function' && typeof val[k] !== 'symbol',
+    )
+    .sort();
   return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJson(val[k])).join(',') + '}';
 }

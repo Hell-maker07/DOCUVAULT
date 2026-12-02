@@ -32,6 +32,46 @@ export const ALLOWED_MIME_TYPES = Object.freeze([
   'image/tiff',
 ]);
 
+const TEXT_MIMES = new Set([
+  'text/plain',
+  'text/csv',
+  'text/markdown',
+  'application/json',
+  'application/xml',
+  'text/xml',
+  'application/rtf',
+]);
+
+function hasExecutableOrSpoofedContent(buffer, claimedMime) {
+  if (!buffer || buffer.length === 0) return false;
+  // Block PE/MZ (Windows .exe/.dll), ELF (Linux), Mach-O (macOS), and shebang scripts (#!)
+  const startsWith = (bytes) =>
+    buffer.length >= bytes.length && bytes.every((b, i) => buffer[i] === b);
+  if (
+    startsWith([0x4d, 0x5a]) || // MZ
+    startsWith([0x7f, 0x45, 0x4c, 0x46]) || // \x7fELF
+    startsWith([0xfe, 0xed, 0xfa, 0xce]) || // Mach-O 32
+    startsWith([0xfe, 0xed, 0xfa, 0xcf]) || // Mach-O 64
+    startsWith([0xce, 0xfa, 0xed, 0xfe]) || // Mach-O LE 32
+    startsWith([0xcf, 0xfa, 0xed, 0xfe]) || // Mach-O LE 64
+    startsWith([0x23, 0x21]) // #!
+  ) {
+    return 'Executable or script binary content is not permitted';
+  }
+
+  // Block HTML/script payloads masquerading as safe document or image types
+  const head = buffer.slice(0, 256).toString('utf8').trimStart().toLowerCase();
+  if (head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<script')) {
+    return 'HTML or active script content is not permitted';
+  }
+
+  if (TEXT_MIMES.has(claimedMime) && buffer.includes(0x00)) {
+    return 'Binary null bytes are not permitted in text documents';
+  }
+
+  return null;
+}
+
 /**
  * Creates an Express middleware for single-file uploads using Multer in-memory storage.
  * Enforces file size limits (MAX_UPLOAD_MB), validates MIME types, and automatically
@@ -99,6 +139,10 @@ export function fileUpload(options = {}) {
       }
 
       if (req.file) {
+        const spoofError = hasExecutableOrSpoofedContent(req.file.buffer, req.file.mimetype);
+        if (spoofError) {
+          return next(new AppError(spoofError, 415, 'UNSUPPORTED_TYPE'));
+        }
         // Compute SHA-256 fingerprint immediately upon receiving bytes in memory
         req.file.sha256 = sha256(req.file.buffer);
       }

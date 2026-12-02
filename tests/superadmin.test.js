@@ -367,6 +367,121 @@ describe('Step 11: Platform Super Admin Dashboard & Governance', () => {
       expect(html).toContain('id="broadcast-form"');
       expect(html).toContain('id="broadcasts-list"');
       expect(html).toContain('id="platform-audit-table-body"');
+      expect(html).toContain('id="modal-edit-org"');
+      expect(html).toContain('id="tab-btn-operators"');
+      expect(html).toContain('id="change-password-form"');
+      expect(html).toContain('id="audit-action-filter"');
+
+      // Ensure no hardcoded password is leaked in client HTML
+      expect(html).not.toContain('SuperAdminPass123!');
+    });
+  });
+
+  describe('7. Platform Operator Management & Password Rotation', () => {
+    let createdOpId;
+    const opEmail = `operator_${testSuffix}@platform.test`;
+
+    it('creates, lists, updates operators and verifies password rotation', async () => {
+      const createRes = await request(app)
+        .post('/api/v1/platform/operators')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          fullName: 'Secondary Operator',
+          email: opEmail,
+          password: 'TempOpPassword1!',
+          role: 'PLATFORM_AUDITOR',
+        });
+      expect(createRes.status).toBe(201);
+      createdOpId = createRes.body.data.id;
+
+      const listRes = await request(app)
+        .get('/api/v1/platform/operators')
+        .set('Authorization', `Bearer ${superAdminToken}`);
+      expect(listRes.status).toBe(200);
+      const foundOp = listRes.body.data.find((o) => o.id === createdOpId);
+      expect(foundOp).toBeDefined();
+      expect(foundOp.password_hash).toBeUndefined();
+
+      // New operator logs in and changes own password
+      const opLogin = await request(app).post('/api/v1/platform/auth/login').send({
+        email: opEmail,
+        password: 'TempOpPassword1!',
+      });
+      expect(opLogin.status).toBe(200);
+      const opToken = opLogin.body.data.accessToken;
+
+      const chPwd = await request(app)
+        .post('/api/v1/platform/auth/change-password')
+        .set('Authorization', `Bearer ${opToken}`)
+        .send({
+          currentPassword: 'TempOpPassword1!',
+          newPassword: 'RotatedOpPassword2!',
+        });
+      expect(chPwd.status).toBe(200);
+
+      // Verify old password rejected & new password accepted
+      const oldTry = await request(app).post('/api/v1/platform/auth/login').send({
+        email: opEmail,
+        password: 'TempOpPassword1!',
+      });
+      expect(oldTry.status).toBe(401);
+
+      const newTry = await request(app).post('/api/v1/platform/auth/login').send({
+        email: opEmail,
+        password: 'RotatedOpPassword2!',
+      });
+      expect(newTry.status).toBe(200);
+
+      // Super Admin disables operator
+      const disableRes = await request(app)
+        .patch(`/api/v1/platform/operators/${createdOpId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({ isActive: false });
+      expect(disableRes.status).toBe(200);
+      expect(disableRes.body.data.isActive).toBe(false);
+
+      // Search platform audit stream
+      const auditSearch = await request(app)
+        .get(`/api/v1/platform/audit?q=${encodeURIComponent(opEmail)}`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+      expect(auditSearch.status).toBe(200);
+      expect(auditSearch.body.data.items.some((i) => i.action === 'OPERATOR_CREATED')).toBe(true);
+    });
+  });
+
+  describe('8. Production & Private Portal Route Hardening', () => {
+    const origNodeEnv = process.env.NODE_ENV;
+    const origPortalPath = process.env.SUPER_ADMIN_PATH;
+
+    afterEach(() => {
+      process.env.NODE_ENV = origNodeEnv;
+      if (origPortalPath === undefined) delete process.env.SUPER_ADMIN_PATH;
+      else process.env.SUPER_ADMIN_PATH = origPortalPath;
+    });
+
+    it('returns 404 for /super-admin, /superadmin, /platform, and /super-admin.html when SUPER_ADMIN_PATH is configured', async () => {
+      process.env.SUPER_ADMIN_PATH = '/vault-ops-secret-99';
+      const hardenedApp = createApp();
+
+      for (const publicGuess of ['/super-admin', '/superadmin', '/platform', '/super-admin.html']) {
+        const res = await request(hardenedApp).get(publicGuess);
+        expect(res.status).toBe(404);
+      }
+
+      const secretRes = await request(hardenedApp).get('/vault-ops-secret-99');
+      expect(secretRes.status).toBe(200);
+      expect(secretRes.text).toContain('DOCUVAULT // Platform Super Admin Console');
+    });
+
+    it('fails closed (404 on /super-admin, /superadmin, /platform) in production if SUPER_ADMIN_PATH is unset', async () => {
+      process.env.NODE_ENV = 'production';
+      delete process.env.SUPER_ADMIN_PATH;
+      const prodApp = createApp();
+
+      for (const guess of ['/super-admin', '/superadmin', '/platform', '/super-admin.html']) {
+        const res = await request(prodApp).get(guess);
+        expect(res.status).toBe(404);
+      }
     });
   });
 });

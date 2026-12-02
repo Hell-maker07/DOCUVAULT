@@ -1,4 +1,5 @@
 import { getPool } from '../../config/db.js';
+import { buildAccessFilter } from '../../policy/decide.js';
 
 /**
  * Loads a document version for signing verification.
@@ -125,7 +126,12 @@ export async function findSignatureById(client = getPool(), signatureId) {
  * @param {import('pg').PoolClient|import('pg').Pool} client
  * @param {string} orgId
  */
-export async function findUnsignedLatestVersions(client = getPool(), orgId) {
+export async function findUnsignedLatestVersions(client = getPool(), user) {
+  const userContext = {
+    ...user,
+    clearance: user.clearance !== undefined ? user.clearance : user.clearanceLevel,
+  };
+  const access = buildAccessFilter(userContext, 1, 'd', 'w', 'dp');
   const { rows } = await client.query(
     `SELECT d.id AS document_id, d.title, d.classification,
             v.id AS version_id, v.version_no, v.sha256, v.file_name, v.uploaded_at
@@ -140,10 +146,10 @@ export async function findUnsignedLatestVersions(client = getPool(), orgId) {
        LIMIT 1
      ) v ON true
      LEFT JOIN signatures s ON s.version_id = v.id
-     WHERE dp.org_id = $1
+     WHERE ${access.sql}
        AND s.id IS NULL
      ORDER BY v.uploaded_at DESC`,
-    [orgId],
+    access.params,
   );
   return rows;
 }

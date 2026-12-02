@@ -55,6 +55,16 @@ window.DocuVaultToast = (function () {
     },
   };
 
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
   function show({ type = 'info', title = '', message = '', duration = 4500 }) {
     const cont = ensureContainer();
     const style = STYLES[type] || STYLES.info;
@@ -66,8 +76,8 @@ window.DocuVaultToast = (function () {
     toast.innerHTML = `
       <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5 ${style.iconColor}">${icon}</span>
       <div class="flex-1 min-w-0">
-        ${title ? `<p class="text-xs font-bold leading-snug ${style.titleColor}">${title}</p>` : ''}
-        <p class="text-xs leading-relaxed mt-0.5 ${style.msgColor}">${message}</p>
+        ${title ? `<p class="text-xs font-bold leading-snug ${style.titleColor}">${escapeHtml(title)}</p>` : ''}
+        <p class="text-xs leading-relaxed mt-0.5 ${style.msgColor}">${escapeHtml(message)}</p>
       </div>
       <button type="button" aria-label="Close notification" class="text-warm-gray/70 hover:text-indigo-main transition-colors p-0.5 rounded focus:outline-none">
         <span class="material-symbols-outlined text-[16px]">close</span>

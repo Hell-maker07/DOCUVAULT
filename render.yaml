@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: docuvault
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run db:migrate && npm run db:seed && npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: '1'
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: KEY_ENC_SECRET
+        generateValue: true
+      - key: SUPER_ADMIN_PATH
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: STORAGE_DRIVER
+        value: supabase
+      - key: STORAGE_URL
+        sync: false
+      - key: STORAGE_KEY
+        sync: false
+      - key: STORAGE_BUCKET
+        value: docuvault
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false

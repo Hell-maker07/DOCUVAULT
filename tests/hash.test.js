@@ -110,5 +110,12 @@ describe('Step 4: Cryptographic Hashing and Integrity Utility (Sakshi)', () => {
       expect(canonicalJson(obj1)).toBe(canonicalJson(obj2));
       expect(canonicalJson(obj1)).toBe('{"a":2,"m":{"x":20,"y":10},"z":1}');
     });
+
+    it('omits undefined object keys to match PostgreSQL JSONB persistence', () => {
+      const withUndefined = { fullName: 'Alice', isActive: undefined, employeeNo: undefined };
+      const parsedBack = JSON.parse(JSON.stringify(withUndefined));
+      expect(canonicalJson(withUndefined)).toBe('{"fullName":"Alice"}');
+      expect(canonicalJson(withUndefined)).toBe(canonicalJson(parsedBack));
+    });
   });
 });

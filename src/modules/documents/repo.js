@@ -270,7 +270,14 @@ export async function searchAccessibleDocuments(client = getPool(), user, filter
            dp.id AS department_id, dp.name AS department_name,
            v.version_no AS latest_version_no, v.file_name AS latest_file_name,
            v.sha256 AS latest_sha256, v.uploaded_at AS latest_uploaded_at,
-           v.mime_type AS latest_mime_type, v.size_bytes AS latest_size_bytes
+           v.mime_type AS latest_mime_type, v.size_bytes AS latest_size_bytes,
+           dv_audit.seq AS latest_doc_verify_seq,
+           dv_audit.outcome AS latest_doc_verify_outcome,
+           dv_audit.tamper_status AS latest_doc_tamper_status,
+           dv_tampered.tampered_version_nos AS doc_tampered_version_nos,
+           org_audit.seq AS latest_org_verify_seq,
+           org_audit.tampered_doc_ids AS latest_org_tampered_doc_ids,
+           org_audit.tampered_files AS latest_org_tampered_files
     FROM documents d
     JOIN workspaces w ON w.id = d.workspace_id
     JOIN departments dp ON dp.id = w.department_id
@@ -282,6 +289,45 @@ export async function searchAccessibleDocuments(client = getPool(), user, filter
       ORDER BY version_no DESC
       LIMIT 1
     ) v ON true
+    LEFT JOIN LATERAL (
+      SELECT seq, outcome, details->>'status' AS tamper_status
+      FROM audit_logs
+      WHERE org_id = dp.org_id
+        AND entity_id = d.id
+        AND action = 'VERIFY'
+      ORDER BY seq DESC
+      LIMIT 1
+    ) dv_audit ON true
+    LEFT JOIN LATERAL (
+      SELECT seq,
+             details->'tamperedDocumentIds' AS tampered_doc_ids,
+             details->'tamperedFiles' AS tampered_files
+      FROM audit_logs
+      WHERE org_id = dp.org_id
+        AND entity_id IS NULL
+        AND action = 'VERIFY'
+        AND details->>'action' = 'VERIFY_ALL_FILES'
+      ORDER BY seq DESC
+      LIMIT 1
+    ) org_audit ON true
+    LEFT JOIN LATERAL (
+      SELECT COALESCE(
+        array_agg(DISTINCT (a.details->>'versionNo')::int)
+          FILTER (WHERE a.details ? 'versionNo' AND a.details->>'status' IN ('TAMPERED', 'MISSING')),
+        '{}'::int[]
+      ) AS tampered_version_nos
+      FROM audit_logs a
+      WHERE a.org_id = dp.org_id
+        AND a.entity_id = d.id
+        AND a.action = 'VERIFY'
+        AND a.outcome = 'FAILED'
+        AND a.seq > COALESCE(
+          (SELECT max(seq) FROM audit_logs
+           WHERE org_id = dp.org_id AND action = 'VERIFY' AND outcome = 'ALLOWED'
+             AND (entity_id = d.id OR (entity_id IS NULL AND details->>'action' = 'VERIFY_ALL_FILES'))),
+          0
+        )
+    ) dv_tampered ON true
     WHERE ${whereClause}
     ORDER BY d.created_at DESC
     LIMIT $${idx++} OFFSET $${idx++}
@@ -290,34 +336,70 @@ export async function searchAccessibleDocuments(client = getPool(), user, filter
   const { rows } = await client.query(dataSql, dataParams);
 
   return {
-    items: rows.map((r) => ({
-      id: r.id,
-      title: r.title,
-      description: r.description,
-      classification: Number(r.classification),
-      createdAt: r.created_at,
-      createdBy: r.created_by,
-      workspace: {
-        id: r.workspace_id,
-        name: r.workspace_name,
-      },
-      department: {
-        id: r.department_id,
-        name: r.department_name,
-      },
-      type: {
-        id: r.type_id,
-        name: r.type_name,
-      },
-      latestVersion: {
-        versionNo: Number(r.latest_version_no),
-        fileName: r.latest_file_name,
-        sha256: r.latest_sha256.trim(),
-        mimeType: r.latest_mime_type,
-        sizeBytes: Number(r.latest_size_bytes),
-        uploadedAt: r.latest_uploaded_at,
-      },
-    })),
+    items: rows.map((r) => {
+      const docSeq = Number(r.latest_doc_verify_seq || 0);
+      const orgSeq = Number(r.latest_org_verify_seq || 0);
+      let integrityStatus = 'VERIFIED';
+      let tamperedVersionNos = [];
+
+      if (docSeq > orgSeq) {
+        if (
+          r.latest_doc_verify_outcome === 'FAILED' &&
+          (r.latest_doc_tamper_status === 'TAMPERED' || r.latest_doc_tamper_status === 'MISSING')
+        ) {
+          integrityStatus = 'TAMPERED';
+          tamperedVersionNos = Array.isArray(r.doc_tampered_version_nos)
+            ? r.doc_tampered_version_nos.map(Number).sort((a, b) => a - b)
+            : [];
+        }
+      } else if (orgSeq > 0 && Array.isArray(r.latest_org_tampered_doc_ids)) {
+        if (r.latest_org_tampered_doc_ids.includes(r.id)) {
+          integrityStatus = 'TAMPERED';
+          if (Array.isArray(r.latest_org_tampered_files)) {
+            tamperedVersionNos = [
+              ...new Set(
+                r.latest_org_tampered_files
+                  .filter((f) => f && f.documentId === r.id && f.versionNo)
+                  .map((f) => Number(f.versionNo)),
+              ),
+            ].sort((a, b) => a - b);
+          } else if (Array.isArray(r.doc_tampered_version_nos)) {
+            tamperedVersionNos = r.doc_tampered_version_nos.map(Number).sort((a, b) => a - b);
+          }
+        }
+      }
+
+      return {
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        classification: Number(r.classification),
+        createdAt: r.created_at,
+        createdBy: r.created_by,
+        integrityStatus,
+        tamperedVersionNos,
+        workspace: {
+          id: r.workspace_id,
+          name: r.workspace_name,
+        },
+        department: {
+          id: r.department_id,
+          name: r.department_name,
+        },
+        type: {
+          id: r.type_id,
+          name: r.type_name,
+        },
+        latestVersion: {
+          versionNo: Number(r.latest_version_no),
+          fileName: r.latest_file_name,
+          sha256: r.latest_sha256.trim(),
+          mimeType: r.latest_mime_type,
+          sizeBytes: Number(r.latest_size_bytes),
+          uploadedAt: r.latest_uploaded_at,
+        },
+      };
+    }),
     page,
     pageSize,
     total,
@@ -437,17 +519,22 @@ export async function findAllVersionsInOrg(client = getPool(), orgId) {
  * @param {import('pg').PoolClient|import('pg').Pool} client
  * @param {string} orgId
  */
-export async function getDocumentsPerDeptClassification(client = getPool(), orgId) {
+export async function getDocumentsPerDeptClassification(client = getPool(), user) {
+  const userContext = {
+    ...user,
+    clearance: user.clearance !== undefined ? user.clearance : user.clearanceLevel,
+  };
+  const access = buildAccessFilter(userContext, 1, 'd', 'w', 'dp');
   const { rows } = await client.query(
     `SELECT dp.id AS department_id, dp.name AS department_name,
             d.classification, count(d.id)::int AS document_count
      FROM departments dp
      JOIN workspaces w ON w.department_id = dp.id
      JOIN documents d ON d.workspace_id = w.id
-     WHERE dp.org_id = $1
+     WHERE ${access.sql}
      GROUP BY dp.id, dp.name, d.classification
      ORDER BY dp.name ASC, d.classification ASC`,
-    [orgId],
+    access.params,
   );
   return rows;
 }
@@ -456,21 +543,27 @@ export async function getDocumentsPerDeptClassification(client = getPool(), orgI
  * DE-05 Q05: Documents with more than a given number of versions.
  *
  * @param {import('pg').PoolClient|import('pg').Pool} client
- * @param {string} orgId
+ * @param {object} user
  * @param {number} [minVersions=3]
  */
-export async function getDocumentsWithMultipleVersions(client = getPool(), orgId, minVersions = 3) {
+export async function getDocumentsWithMultipleVersions(client = getPool(), user, minVersions = 3) {
+  const userContext = {
+    ...user,
+    clearance: user.clearance !== undefined ? user.clearance : user.clearanceLevel,
+  };
+  const access = buildAccessFilter(userContext, 1, 'd', 'w', 'dp');
+  const minParamIdx = access.params.length + 1;
   const { rows } = await client.query(
     `SELECT d.id, d.title, d.classification, count(v.id)::int AS version_count
      FROM documents d
      JOIN workspaces w ON w.id = d.workspace_id
      JOIN departments dp ON dp.id = w.department_id
      JOIN document_versions v ON v.document_id = d.id
-     WHERE dp.org_id = $1
+     WHERE ${access.sql}
      GROUP BY d.id, d.title, d.classification
-     HAVING count(v.id) > $2
+     HAVING count(v.id) > $${minParamIdx}
      ORDER BY version_count DESC`,
-    [orgId, minVersions],
+    [...access.params, minVersions],
   );
   return rows;
 }

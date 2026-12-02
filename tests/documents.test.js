@@ -629,6 +629,21 @@ describe('Step 8: Document Intake, Versioning & Verified Download (Sakshi)', () 
       expect(tamperVerifyRes.body.data.versions[0].status).toBe('TAMPERED');
       expect(tamperVerifyRes.body.data.versions[0].verified).toBe(false);
 
+      // GET /documents and GET /documents/:id expose TAMPERED status for outside cards and modal
+      const listTamperedRes = await request(app)
+        .get('/api/v1/documents')
+        .set('Authorization', `Bearer ${userCl4AToken}`);
+      expect(listTamperedRes.status).toBe(200);
+      const flaggedDoc = listTamperedRes.body.data.items.find((d) => d.id === verifyDocId);
+      expect(flaggedDoc.integrityStatus).toBe('TAMPERED');
+
+      const detailTamperedRes = await request(app)
+        .get(`/api/v1/documents/${verifyDocId}`)
+        .set('Authorization', `Bearer ${userCl4AToken}`);
+      expect(detailTamperedRes.status).toBe(200);
+      expect(detailTamperedRes.body.data.document.integrityStatus).toBe('TAMPERED');
+      expect(detailTamperedRes.body.data.document.tamperedVersions[0].versionNo).toBe(1);
+
       // Restore original file
       await storage.put(v1StoragePath, Buffer.from(v1Text), 'text/plain');
     });
@@ -644,7 +659,7 @@ describe('Step 8: Document Intake, Versioning & Verified Download (Sakshi)', () 
       expect(res.body.data.versions[0].status).toBe('VERIFIED');
     });
 
-    it('POST /api/v1/audit/verify-all: re-hashes every file in the organisation and reports clean status (AP-07)', async () => {
+    it('POST /api/v1/audit/verify-all: re-hashes every file in the organisation and identifies tampered files', async () => {
       const res = await request(app)
         .post('/api/v1/audit/verify-all')
         .set('Authorization', `Bearer ${userAdminAToken}`);
@@ -654,6 +669,61 @@ describe('Step 8: Document Intake, Versioning & Verified Download (Sakshi)', () 
       expect(res.body.data.allVerified).toBe(true);
       expect(res.body.data.tamperedCount).toBe(0);
       expect(res.body.data.totalChecked).toBeGreaterThanOrEqual(1);
+
+      // Tamper file on disk and verify verify-all pinpoints which file changed
+      await storage.put(v1StoragePath, Buffer.from('CORRUPTED_OUTSIDE_DATA'), 'text/plain');
+
+      const tamperedAllRes = await request(app)
+        .post('/api/v1/audit/verify-all')
+        .set('Authorization', `Bearer ${userAdminAToken}`);
+      expect(tamperedAllRes.status).toBe(200);
+      expect(tamperedAllRes.body.data.allVerified).toBe(false);
+      expect(tamperedAllRes.body.data.tamperedCount).toBeGreaterThanOrEqual(1);
+      const hit = tamperedAllRes.body.data.tamperedVersions.find(
+        (t) => t.documentId === verifyDocId,
+      );
+      expect(hit).toBeDefined();
+      expect(hit.fileName).toBe('tamper_target.txt');
+      expect(hit.versionNo).toBe(1);
+      expect(hit.status).toBe('TAMPERED');
+
+      // Card list exposes TAMPERED and exact tamperedVersionNos after verify-all
+      const listAfterAll = await request(app)
+        .get('/api/v1/documents')
+        .set('Authorization', `Bearer ${userCl4AToken}`);
+      const cardItem = listAfterAll.body.data.items.find((d) => d.id === verifyDocId);
+      expect(cardItem.integrityStatus).toBe('TAMPERED');
+      expect(cardItem.tamperedVersionNos).toEqual([1]);
+
+      // Uploading clean v2 keeps historical v1 marked tampered while latest is v2
+      const v2Res = await request(app)
+        .post(`/api/v1/documents/${verifyDocId}/versions`)
+        .set('Authorization', `Bearer ${userCl4AToken}`)
+        .field('changeNote', 'Clean v2 after incident')
+        .attach('file', Buffer.from('Clean v2 content'), 'tamper_target_v2.txt');
+      expect(v2Res.status).toBe(201);
+
+      const listAfterV2 = await request(app)
+        .get('/api/v1/documents')
+        .set('Authorization', `Bearer ${userCl4AToken}`);
+      const cardAfterV2 = listAfterV2.body.data.items.find((d) => d.id === verifyDocId);
+      expect(cardAfterV2.latestVersion.versionNo).toBe(2);
+      expect(cardAfterV2.integrityStatus).toBe('TAMPERED');
+      expect(cardAfterV2.tamperedVersionNos).toEqual([1]);
+
+      // Restore v1 and verify clean state clears TAMPERED badge
+      await storage.put(v1StoragePath, Buffer.from(v1Text), 'text/plain');
+      const cleanAllRes = await request(app)
+        .post('/api/v1/audit/verify-all')
+        .set('Authorization', `Bearer ${userAdminAToken}`);
+      expect(cleanAllRes.body.data.allVerified).toBe(true);
+
+      const listAfterClean = await request(app)
+        .get('/api/v1/documents')
+        .set('Authorization', `Bearer ${userCl4AToken}`);
+      expect(listAfterClean.body.data.items.find((d) => d.id === verifyDocId).integrityStatus).toBe(
+        'VERIFIED',
+      );
     });
   });
 

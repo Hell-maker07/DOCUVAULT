@@ -274,8 +274,8 @@ export async function decide(db = getPool(), userId, docId, permission) {
     };
   }
 
-  // BR-14: Workspace lifecycle status checks
-  if (permission === 'EDIT') {
+  // BR-14: Workspace lifecycle status checks (block mutating/signing/sharing actions)
+  if (['EDIT', 'SIGN', 'SHARE'].includes(permission)) {
     if (d.workspaceStatus === 'CLOSED' || d.workspaceStatus === 'ARCHIVED') {
       return {
         ok: false,

@@ -60,9 +60,10 @@ export async function downloadVersionHandler(req, res) {
     ip: req.ip,
   });
 
+  res.attachment(fileData.fileName);
   res.setHeader('Content-Type', fileData.mimeType);
-  res.setHeader('Content-Disposition', `attachment; filename="${fileData.fileName}"`);
   res.setHeader('Content-Length', fileData.size);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-DocuVault-SHA256', fileData.sha256);
   res.setHeader('X-DocuVault-Integrity', 'VERIFIED');
 
@@ -121,13 +122,13 @@ export async function listDocumentTypesHandler(req, res) {
 }
 
 export async function getDeptClassificationStatsHandler(req, res) {
-  const data = await getDeptClassificationStats(req.user.orgId);
+  const data = await getDeptClassificationStats(req.policyUser);
   return ok(res, data, 'Documents per department per classification level (Q01)');
 }
 
 export async function getMultiVersionDocsHandler(req, res) {
-  const min = req.query.min ? Number(req.query.min) : 3;
-  const data = await getMultiVersionDocs(req.user.orgId, min);
+  const min = req.query.min !== undefined ? Number(req.query.min) : 3;
+  const data = await getMultiVersionDocs(req.policyUser, min);
   return ok(res, data, 'Documents with multiple versions (Q05)');
 }
 
