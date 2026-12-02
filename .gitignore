@@ -6,3 +6,6 @@ coverage/
 *.log
 .DS_Store
 .storage_vault/
+dist/
+.vercel
+.neon

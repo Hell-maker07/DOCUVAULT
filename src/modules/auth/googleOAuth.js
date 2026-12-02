@@ -4,7 +4,7 @@ import { config } from '../../config/env.js';
 import AppError from '../../utils/AppError.js';
 import { writeAudit } from '../audit/auditWriter.js';
 import { findUsersForGoogleOAuth, linkGoogleIdentity } from './repo.js';
-import { parseCookies } from '../../utils/cookies.js';
+import { parseCookies, resolveCrossSiteCookiePolicy } from '../../utils/cookies.js';
 
 export { parseCookies };
 
@@ -91,15 +91,25 @@ export function verifyCookiePayload(rawValue) {
   }
 }
 
-function cookieOptions(cookiePath, maxAgeMs) {
+function cookieOptions(cookiePath, maxAgeMs, req) {
+  const { sameSite, secure } = resolveCrossSiteCookiePolicy(req);
   const opts = {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: config.NODE_ENV === 'production',
+    sameSite,
+    secure,
     path: cookiePath,
   };
   if (typeof maxAgeMs === 'number') opts.maxAge = maxAgeMs;
   return opts;
+}
+
+function buildFrontendRedirectUrl(relativePath) {
+  const isTest = config.NODE_ENV === 'test';
+  const rawBase = isTest
+    ? process.env.FRONTEND_URL || ''
+    : (process.env.FRONTEND_URL ?? config.FRONTEND_URL ?? '');
+  const base = rawBase.trim().replace(/\/+$/, '');
+  return base ? `${base}${relativePath}` : relativePath;
 }
 
 export function resolveRedirectUri(req, oauthCfg) {
@@ -151,7 +161,7 @@ export function initiateGoogleOAuth(req, res) {
         'OAUTH_NOT_CONFIGURED',
       );
     }
-    return res.redirect('/login.html?oauth_error=not_configured');
+    return res.redirect(buildFrontendRedirectUrl('/login.html?oauth_error=not_configured'));
   }
 
   const state = crypto.randomBytes(32).toString('hex');
@@ -168,7 +178,7 @@ export function initiateGoogleOAuth(req, res) {
     exp: Date.now() + 10 * 60 * 1000,
   });
 
-  res.cookie(OAUTH_STATE_COOKIE, signedState, cookieOptions('/api/v1/auth', 10 * 60 * 1000));
+  res.cookie(OAUTH_STATE_COOKIE, signedState, cookieOptions('/api/v1/auth', 10 * 60 * 1000, req));
   return res.redirect(
     buildGoogleAuthUrl({
       clientId: cfg.clientId,
@@ -223,11 +233,13 @@ async function exchangeGoogleCode({ code, codeVerifier, redirectUri, clientId, c
 }
 
 function redirectWithOAuthError(res, code) {
-  return res.redirect(`/login.html?oauth_error=${encodeURIComponent(code)}`);
+  return res.redirect(
+    buildFrontendRedirectUrl(`/login.html?oauth_error=${encodeURIComponent(code)}`),
+  );
 }
 
 export async function completeGoogleOAuthCallback(req, res) {
-  res.clearCookie(OAUTH_STATE_COOKIE, cookieOptions('/api/v1/auth'));
+  res.clearCookie(OAUTH_STATE_COOKIE, cookieOptions('/api/v1/auth', undefined, req));
 
   const cfg = getGoogleOAuthConfig();
   if (!cfg.enabled) {
@@ -287,7 +299,7 @@ export async function completeGoogleOAuthCallback(req, res) {
     res.cookie(
       OAUTH_HANDOFF_COOKIE,
       unregisteredHandoff,
-      cookieOptions('/api/v1/auth/oauth/session', 2 * 60 * 1000),
+      cookieOptions('/api/v1/auth/oauth/session', 2 * 60 * 1000, req),
     );
     return redirectWithOAuthError(res, 'account_not_found');
   }
@@ -351,13 +363,16 @@ export async function completeGoogleOAuthCallback(req, res) {
   res.cookie(
     OAUTH_HANDOFF_COOKIE,
     authHandoff,
-    cookieOptions('/api/v1/auth/oauth/session', 2 * 60 * 1000),
+    cookieOptions('/api/v1/auth/oauth/session', 2 * 60 * 1000, req),
   );
-  return res.redirect('/login.html?oauth=complete');
+  return res.redirect(buildFrontendRedirectUrl('/login.html?oauth=complete'));
 }
 
 export function consumeOAuthHandoffSession(req, res) {
-  res.clearCookie(OAUTH_HANDOFF_COOKIE, cookieOptions('/api/v1/auth/oauth/session'));
+  res.clearCookie(
+    OAUTH_HANDOFF_COOKIE,
+    cookieOptions('/api/v1/auth/oauth/session', undefined, req),
+  );
   const cookies = parseCookies(req.headers.cookie);
   const payload = verifyCookiePayload(cookies[OAUTH_HANDOFF_COOKIE]);
   if (!payload) {

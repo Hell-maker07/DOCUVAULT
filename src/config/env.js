@@ -30,11 +30,12 @@ const schema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
   SUPER_ADMIN_PATH: z.string().optional(),
 
-  // Google OAuth 2.0 / OpenID Connect
+  // Google OAuth 2.0 / OpenID Connect & Frontend origin
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
   APP_BASE_URL: z.string().url().optional(),
+  FRONTEND_URL: z.string().url().optional(),
 
   // Supabase Storage settings
   STORAGE_URL: z.string().optional(),

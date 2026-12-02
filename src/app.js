@@ -64,11 +64,18 @@ export function createApp() {
   app.set('trust proxy', config.TRUST_PROXY);
   const frameAncestors =
     config.NODE_ENV === 'production' ? ["'self'"] : ["'self'", 'vscode-webview:'];
-  const corsOrigins = config.CORS_ORIGIN
-    ? config.CORS_ORIGIN.split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : null;
+  const rawCors = (process.env.CORS_ORIGIN ?? config.CORS_ORIGIN ?? '').trim();
+  const frontendUrl = (process.env.FRONTEND_URL ?? config.FRONTEND_URL ?? '')
+    .trim()
+    .replace(/\/+$/, '');
+  const allowedOriginSet = new Set(
+    rawCors
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+  );
+  if (frontendUrl) allowedOriginSet.add(frontendUrl);
+  const corsOrigins = allowedOriginSet.size > 0 ? [...allowedOriginSet] : null;
 
   app.use(
     helmet({
@@ -92,6 +99,8 @@ export function createApp() {
   app.use(
     cors({
       origin: corsOrigins ?? (config.NODE_ENV === 'production' ? false : true),
+      credentials: true,
+      exposedHeaders: ['X-DocuVault-Integrity', 'X-DocuVault-SHA256', 'Content-Disposition'],
     }),
   );
   app.use(express.json({ limit: '100kb' }));

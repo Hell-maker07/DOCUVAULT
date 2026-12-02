@@ -5,6 +5,12 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <meta content="web_standard" name="shell-type" />
     <title>DOCUVAULT - Organisation Admin Dashboard</title>
+    <script src="/runtime-config.js"></script>
+    <script>
+      try {
+        document.documentElement.style.visibility = 'hidden';
+      } catch (e) {}
+    </script>
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
     <link
@@ -2151,6 +2157,7 @@
                 window.location.replace('/home.html?denied=dashboard');
                 return;
               }
+              document.documentElement.style.visibility = '';
 
               // Load real departments, positions, and organisation members directly from Neon PostgreSQL
               await Promise.all([

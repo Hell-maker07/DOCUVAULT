@@ -21,6 +21,8 @@ services:
         sync: false
       - key: APP_BASE_URL
         sync: false
+      - key: FRONTEND_URL
+        sync: false
       - key: CORS_ORIGIN
         sync: false
       - key: STORAGE_DRIVER

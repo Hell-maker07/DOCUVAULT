@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "build": "node scripts/build-web.js",
+    "build:web": "node scripts/build-web.js",
     "db:migrate": "node scripts/db.js migrate",
     "db:reset": "node scripts/db.js reset",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",

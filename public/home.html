@@ -5,6 +5,14 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <meta content="web_standard" name="shell-type" />
     <title>DOCUVAULT - Secure Vault Workspace</title>
+    <script src="/runtime-config.js"></script>
+    <script>
+      try {
+        if (!localStorage.getItem('dv_token')) {
+          document.documentElement.style.visibility = 'hidden';
+        }
+      } catch (e) {}
+    </script>
 
     <!-- Google Fonts & Icons (Strict parity with dashboard.html & login.html) -->
     <link href="https://fonts.googleapis.com" rel="preconnect" />

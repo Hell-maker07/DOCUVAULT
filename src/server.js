@@ -14,8 +14,8 @@ async function verifyProductionDependencies() {
 
 await verifyProductionDependencies();
 
-const server = createApp().listen(config.PORT, () => {
-  console.log(`DocuVault API listening on :${config.PORT} (${config.NODE_ENV})`);
+const server = createApp().listen(config.PORT, '0.0.0.0', () => {
+  console.log(`DocuVault API listening on 0.0.0.0:${config.PORT} (${config.NODE_ENV})`);
 });
 
 let shuttingDown = false;

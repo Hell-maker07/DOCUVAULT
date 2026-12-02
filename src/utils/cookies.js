@@ -23,12 +23,41 @@ export function parseCookies(cookieHeader) {
   return cookies;
 }
 
-function getTenantCookieOptions(req, maxAge) {
+/**
+ * Returns true when running in production with an external frontend origin
+ * (e.g. Vercel UI -> Render API), which requires SameSite=None; Secure cookies.
+ */
+export function resolveCrossSiteCookiePolicy(req) {
   const isProd = (process.env.NODE_ENV ?? config.NODE_ENV) === 'production';
+  const frontendUrl = (process.env.FRONTEND_URL ?? config.FRONTEND_URL ?? '').trim();
+  const appBaseUrl = (process.env.APP_BASE_URL ?? config.APP_BASE_URL ?? '').trim();
+  const corsOrigin = (process.env.CORS_ORIGIN ?? config.CORS_ORIGIN ?? '').trim();
+
+  let crossOrigin = false;
+  if (isProd && (frontendUrl || corsOrigin)) {
+    if (frontendUrl && appBaseUrl) {
+      try {
+        crossOrigin = new URL(frontendUrl).origin !== new URL(appBaseUrl).origin;
+      } catch {
+        crossOrigin = Boolean(corsOrigin);
+      }
+    } else {
+      crossOrigin = true;
+    }
+  }
+
+  return {
+    sameSite: crossOrigin ? 'none' : 'lax',
+    secure: Boolean(crossOrigin || isProd || req?.secure),
+  };
+}
+
+function getTenantCookieOptions(req, maxAge) {
+  const { sameSite, secure } = resolveCrossSiteCookiePolicy(req);
   const opts = {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: Boolean(req?.secure || isProd),
+    sameSite,
+    secure,
     path: '/',
   };
   if (typeof maxAge === 'number') {
