@@ -1259,12 +1259,36 @@
       }
       window.handleGoogleSignIn = handleGoogleSignIn;
 
-      async function completeOAuthLoginSession() {
+      function extractOAuthHandoffFromHash() {
         try {
-          const res = await fetch('/api/v1/auth/oauth/session', {
-            method: 'POST',
-            credentials: 'same-origin',
-          });
+          if (!window.location.hash) return '';
+          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+          const handoff = hashParams.get('handoff') || '';
+          if (handoff) {
+            window.history.replaceState(
+              {},
+              document.title,
+              `${window.location.pathname}${window.location.search}`,
+            );
+          }
+          return handoff;
+        } catch {
+          return '';
+        }
+      }
+
+      async function requestOAuthSessionExchange(handoff) {
+        return fetch('/api/v1/auth/oauth/session', {
+          method: 'POST',
+          credentials: window.__DOCUVAULT_API_BASE__ ? 'include' : 'same-origin',
+          headers: handoff ? { 'Content-Type': 'application/json' } : {},
+          body: handoff ? JSON.stringify({ handoff }) : undefined,
+        });
+      }
+
+      async function completeOAuthLoginSession(handoff) {
+        try {
+          const res = await requestOAuthSessionExchange(handoff);
           const result = await res.json().catch(() => null);
           if (!res.ok || !result?.success || result?.data?.status !== 'authenticated') {
             DocuVaultToast.error(
@@ -1296,13 +1320,10 @@
         }
       }
 
-      async function handleUnregisteredGoogleAccount() {
+      async function handleUnregisteredGoogleAccount(handoff) {
         let email = '';
         try {
-          const res = await fetch('/api/v1/auth/oauth/session', {
-            method: 'POST',
-            credentials: 'same-origin',
-          });
+          const res = await requestOAuthSessionExchange(handoff);
           const body = await res.json().catch(() => null);
           if (body?.data?.email) {
             email = body.data.email;
@@ -1335,12 +1356,13 @@
       // Check URL parameters for session state notifications & Google OAuth 2.0 callback state
       window.addEventListener('DOMContentLoaded', () => {
         loadOAuthProviders();
+        const handoff = extractOAuthHandoffFromHash();
         const params = new URLSearchParams(window.location.search);
         const oauthStatus = params.get('oauth');
         const oauthError = params.get('oauth_error');
 
         if (oauthStatus === 'complete') {
-          completeOAuthLoginSession();
+          completeOAuthLoginSession(handoff);
         } else if (oauthError) {
           const oauthErrorMessages = {
             not_configured: [
@@ -1375,7 +1397,7 @@
             oauth_failed: ['Google authentication failed. Please try again.', 'Google Error'],
           };
           if (oauthError === 'account_not_found') {
-            handleUnregisteredGoogleAccount();
+            handleUnregisteredGoogleAccount(handoff);
           } else {
             const [msg, title] = oauthErrorMessages[oauthError] || oauthErrorMessages.oauth_failed;
             DocuVaultToast.error(msg, title);

@@ -103,13 +103,63 @@ function cookieOptions(cookiePath, maxAgeMs, req) {
   return opts;
 }
 
-function buildFrontendRedirectUrl(relativePath) {
+function buildFrontendRedirectUrl(relativePath, hashFragment = '') {
   const isTest = config.NODE_ENV === 'test';
   const rawBase = isTest
     ? process.env.FRONTEND_URL || ''
     : (process.env.FRONTEND_URL ?? config.FRONTEND_URL ?? '');
   const base = rawBase.trim().replace(/\/+$/, '');
-  return base ? `${base}${relativePath}` : relativePath;
+  const hash = base && hashFragment ? `#${hashFragment}` : '';
+  return `${base}${relativePath}${hash}`;
+}
+
+const consumedHandoffJtis = new Map();
+
+function pruneConsumedHandoffs(now = Date.now()) {
+  for (const [jti, exp] of consumedHandoffJtis.entries()) {
+    if (exp <= now) consumedHandoffJtis.delete(jti);
+  }
+}
+
+function getHandoffCipherKey() {
+  return crypto.createHash('sha256').update(getCookieSecret()).digest();
+}
+
+function encryptHandoffToken(payload) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getHandoffCipherKey(), iv);
+  const plaintext = Buffer.from(JSON.stringify(payload), 'utf8');
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
+}
+
+function decryptAndConsumeHandoffToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const [ivB64, tagB64, dataB64] = parts;
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      getHandoffCipherKey(),
+      Buffer.from(ivB64, 'base64url'),
+    );
+    decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataB64, 'base64url')),
+      decipher.final(),
+    ]);
+    const obj = JSON.parse(decrypted.toString('utf8'));
+    const now = Date.now();
+    if (!obj || typeof obj.exp !== 'number' || obj.exp < now || !obj.jti) return null;
+    pruneConsumedHandoffs(now);
+    if (consumedHandoffJtis.has(obj.jti)) return null;
+    consumedHandoffJtis.set(obj.jti, obj.exp);
+    return obj;
+  } catch {
+    return null;
+  }
 }
 
 export function resolveRedirectUri(req, oauthCfg) {
@@ -232,9 +282,9 @@ async function exchangeGoogleCode({ code, codeVerifier, redirectUri, clientId, c
   };
 }
 
-function redirectWithOAuthError(res, code) {
+function redirectWithOAuthError(res, code, hashFragment = '') {
   return res.redirect(
-    buildFrontendRedirectUrl(`/login.html?oauth_error=${encodeURIComponent(code)}`),
+    buildFrontendRedirectUrl(`/login.html?oauth_error=${encodeURIComponent(code)}`, hashFragment),
   );
 }
 
@@ -290,18 +340,21 @@ export async function completeGoogleOAuthCallback(req, res) {
 
   const user = matchedUsers[0] || null;
   if (!user) {
-    const unregisteredHandoff = signCookiePayload({
+    const unregisteredPayload = {
       status: 'unregistered',
       email: googleProfile.email,
       fullName: googleProfile.fullName,
       exp: Date.now() + 2 * 60 * 1000,
-    });
+      jti: crypto.randomBytes(16).toString('hex'),
+    };
+    const unregisteredHandoff = signCookiePayload(unregisteredPayload);
     res.cookie(
       OAUTH_HANDOFF_COOKIE,
       unregisteredHandoff,
       cookieOptions('/api/v1/auth/oauth/session', 2 * 60 * 1000, req),
     );
-    return redirectWithOAuthError(res, 'account_not_found');
+    const fragment = `handoff=${encodeURIComponent(encryptHandoffToken(unregisteredPayload))}`;
+    return redirectWithOAuthError(res, 'account_not_found', fragment);
   }
 
   if (user.google_sub && user.google_sub !== googleProfile.sub) {
@@ -346,7 +399,7 @@ export async function completeGoogleOAuthCallback(req, res) {
     { expiresIn: '1h' },
   );
 
-  const authHandoff = signCookiePayload({
+  const authPayload = {
     status: 'authenticated',
     accessToken,
     user: {
@@ -358,14 +411,17 @@ export async function completeGoogleOAuthCallback(req, res) {
     },
     redirect: resolveSafeRedirect(statePayload.redirect),
     exp: Date.now() + 2 * 60 * 1000,
-  });
+    jti: crypto.randomBytes(16).toString('hex'),
+  };
+  const authHandoff = signCookiePayload(authPayload);
 
   res.cookie(
     OAUTH_HANDOFF_COOKIE,
     authHandoff,
     cookieOptions('/api/v1/auth/oauth/session', 2 * 60 * 1000, req),
   );
-  return res.redirect(buildFrontendRedirectUrl('/login.html?oauth=complete'));
+  const fragment = `handoff=${encodeURIComponent(encryptHandoffToken(authPayload))}`;
+  return res.redirect(buildFrontendRedirectUrl('/login.html?oauth=complete', fragment));
 }
 
 export function consumeOAuthHandoffSession(req, res) {
@@ -373,8 +429,11 @@ export function consumeOAuthHandoffSession(req, res) {
     OAUTH_HANDOFF_COOKIE,
     cookieOptions('/api/v1/auth/oauth/session', undefined, req),
   );
+  const bodyHandoff = typeof req.body?.handoff === 'string' ? req.body.handoff.trim() : '';
   const cookies = parseCookies(req.headers.cookie);
-  const payload = verifyCookiePayload(cookies[OAUTH_HANDOFF_COOKIE]);
+  const payload = bodyHandoff
+    ? decryptAndConsumeHandoffToken(bodyHandoff)
+    : verifyCookiePayload(cookies[OAUTH_HANDOFF_COOKIE]);
   if (!payload) {
     throw new AppError('OAuth session expired or invalid', 401, 'OAUTH_SESSION_INVALID');
   }

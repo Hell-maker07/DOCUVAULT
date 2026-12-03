@@ -345,4 +345,48 @@ describe('Google OAuth 2.0 Authentication (Authorization Code + PKCE)', () => {
       .set('Cookie', extractCookies(start2.headers['set-cookie']));
     expect(cb2.headers.location).toBe('/login.html?oauth_error=account_conflict');
   });
+
+  it('supports cross-origin single-use #handoff exchange without cookies when FRONTEND_URL is set', async () => {
+    enableGoogleEnv();
+    process.env.FRONTEND_URL = 'https://app.docuvault.example';
+    try {
+      const startRes = await request(app).get('/api/v1/auth/google?redirect=%2Fhome.html');
+      const state = new URL(startRes.headers.location).searchParams.get('state');
+      const stateCookie = extractCookies(startRes.headers['set-cookie']);
+
+      mockGoogleEndpoints({
+        profile: {
+          sub: 'sub-cross-origin-unregistered',
+          email: 'crossorigin_unreg@example.com',
+          name: 'Cross Origin',
+          email_verified: true,
+        },
+      });
+
+      const cbRes = await request(app)
+        .get(`/api/v1/auth/google/callback?code=code-x&state=${state}`)
+        .set('Cookie', stateCookie);
+      expect(cbRes.status).toBe(302);
+      const locUrl = new URL(cbRes.headers.location);
+      expect(locUrl.origin).toBe('https://app.docuvault.example');
+      expect(locUrl.pathname).toBe('/login.html');
+      expect(locUrl.searchParams.get('oauth_error')).toBe('account_not_found');
+
+      const hashParams = new URLSearchParams(locUrl.hash.replace(/^#/, ''));
+      const handoff = hashParams.get('handoff');
+      expect(handoff).toBeTruthy();
+
+      // Exchange without Cookie header (simulating cross-origin with third-party cookies blocked)
+      const exRes = await request(app).post('/api/v1/auth/oauth/session').send({ handoff });
+      expect(exRes.status).toBe(200);
+      expect(exRes.body.data.status).toBe('unregistered');
+      expect(exRes.body.data.email).toBe('crossorigin_unreg@example.com');
+
+      // Replay must be rejected
+      const replayRes = await request(app).post('/api/v1/auth/oauth/session').send({ handoff });
+      expect(replayRes.status).toBe(401);
+    } finally {
+      delete process.env.FRONTEND_URL;
+    }
+  });
 });
